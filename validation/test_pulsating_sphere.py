@@ -185,14 +185,15 @@ def sphere_case(density: int, alpha: float = ALPHA) -> dict:
     p_shell = np.abs(arf.pressure(shell, a_solved, layer.positions, KF))
 
     a_s = RADIUS - float(layer.rs.mean())
+    field = arf.Field(targets, layer.positions, KF)
     return {
         "n": len(surface),
         "cond": float(np.linalg.cond(matrix)),
         "ka_s": KF * a_s,
         "r": r,
         "p_ref": pressure_pulsating_sphere(r, RADIUS, V0, KF, C, RHO),
-        "p_rayleigh": arf.pressure(targets, a_rayleigh, layer.positions, KF),
-        "p_solved": arf.pressure(targets, a_solved, layer.positions, KF),
+        "p_rayleigh": field.pressure(a_rayleigh),
+        "p_solved": field.pressure(a_solved),
         "shell_spread": float(p_shell.std() / p_shell.mean()),
         "shell_polar_deg": np.degrees(np.arccos(shell[:, 2] / (SHELL * RADIUS))),
         "shell_relative": p_shell / p_shell.mean(),
