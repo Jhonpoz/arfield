@@ -88,11 +88,13 @@ class Field:
     drop it. What leaves it carries no ``N`` and is small, 208 bytes per
     target for pressure, velocity and the velocity gradient together.
 
-    The inputs are stored, not copied. Mutating ``targets`` or ``sources``
-    after a table has been built leaves that table describing the old
-    geometry and every later one describing the new, with nothing to signal
-    it. Pass arrays you are done with, or `Source.positions`, which ADR 0003
-    already froze.
+    The inputs are stored, not copied, and read once: every table descends
+    from a single cached separation, built on first use. Mutating ``targets``
+    or ``sources`` before the first table takes effect; mutating them after
+    it has none, and cannot leave a mixed state. What it does leave is the
+    ``targets`` and ``sources`` attributes out of step with the tables, with
+    nothing to signal it. Pass arrays you are done with, or
+    `Source.positions`, which ADR 0003 already froze.
 
     Examples
     --------
