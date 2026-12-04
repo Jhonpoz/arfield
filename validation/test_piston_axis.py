@@ -174,6 +174,7 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
     a_rayleigh = arf.rayleigh_strength(V0, layer.cell_areas, KF, C, RHO)
 
     rs = float(layer.rs)
+    field = arf.Field(targets, layer.positions, KF)
     return {
         "n": len(disc),
         "rs": rs,
@@ -183,8 +184,8 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
         "p_ref": axial_pressure_baffled_piston(z, RADIUS, V0, KF, C, RHO),
         # Source plane, where the Rayleigh sum actually integrates.
         "p_ref_shifted": axial_pressure_baffled_piston(z + rs, RADIUS, V0, KF, C, RHO),
-        "p_rayleigh": arf.pressure(targets, a_rayleigh, layer.positions, KF),
-        "p_solved": arf.pressure(targets, a_solved, layer.positions, KF),
+        "p_rayleigh": field.pressure(a_rayleigh),
+        "p_solved": field.pressure(a_solved),
         "strength_ratio": float(np.abs(a_solved).mean() / np.abs(a_rayleigh).mean()),
     }
 

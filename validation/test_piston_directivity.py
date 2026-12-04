@@ -160,8 +160,10 @@ def patterns(density: int, alpha: float = ALPHA) -> dict:
     a_solved = arf.solve_strength(matrix, np.full(len(disc), V0, dtype=np.complex128))
     a_rayleigh = arf.rayleigh_strength(V0, layer.cell_areas, KF, C, RHO)
 
+    field = arf.Field(targets, layer.positions, KF)
+
     def normalised(strengths):
-        p = np.abs(arf.pressure(targets, strengths, layer.positions, KF))
+        p = np.abs(field.pressure(strengths))
         return p / p.max()
 
     return {
