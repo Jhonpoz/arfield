@@ -14,3 +14,10 @@ repos:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
+
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        args: ["--builtin=clear,rare,en-GB_to_en-US", "--ignore-words-list=writeable"]
+        exclude: ^docs/notacion\.md$
