@@ -23,6 +23,15 @@ Step four has two routes and `solver` holds both: solving the linear
 system, or assigning each element the strength the Rayleigh integral gives
 it. They return the same quantity and step five cannot tell them apart.
 
+After the five steps, ``gorkov`` turns the evaluated field into the
+potential and force on a small sphere. It is pure algebra over ``p``, ``v``
+and ``grad(v)`` and is not re-exported: its names (``potential``,
+``force``) are too generic for the package namespace, so it is asked for
+as a module::
+
+    from arfield import gorkov
+    U = gorkov.potential(p, v, particle, medium)
+
 Conventions, fixed package-wide and not negotiable per call:
 
 - Time factor ``exp(-i * omega * t)``.

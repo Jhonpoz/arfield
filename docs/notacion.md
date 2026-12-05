@@ -294,6 +294,8 @@ esto deja la puerta abierta a activarla.
 | `f₂` | factor de dipolo, `2(ρ_p−ρ₀)/(2ρ_p+ρ₀)` | `f2` |
 | `κ` | compresibilidad; `κ₀` medio, `κ_p` partícula | `kappa_0`, `kappa_p` |
 | `ρ_p` | densidad de la partícula | `rho_p` |
+| `c_l` | velocidad longitudinal de la partícula | `c_l` |
+| `c_t` | velocidad transversal (de corte) de la partícula; `0` para un fluido | `c_t` |
 
 Aquí es donde `grad_green_TSj` completo hace falta: `|v|²` necesita las tres
 componentes, no la proyección normal.
