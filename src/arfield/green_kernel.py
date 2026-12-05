@@ -50,7 +50,7 @@ def green(r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters. Must be
         strictly positive; r = 0 is not handled (sources are always placed
         away from observation points by construction, see r_s in the DPSM
@@ -60,7 +60,7 @@ def green(r: np.ndarray, kf: float) -> np.ndarray:
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return np.exp(1j * kf * r) / (4 * np.pi * r)
@@ -73,16 +73,16 @@ def d_green_dr_from(g: np.ndarray, r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    g : np.ndarray
+    g : ndarray
         ``green(r, kf)``, complex128, same shape as r.
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
     kf : float
         Wavenumber, in rad/m.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return g * (1j * kf - 1 / r)
@@ -98,14 +98,14 @@ def d_green_dr(r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
     kf : float
         Wavenumber, in rad/m.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return d_green_dr_from(green(r, kf), r, kf)
@@ -118,16 +118,16 @@ def gradient_green_from(dgdr: np.ndarray, e_r: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    dgdr : np.ndarray
+    dgdr : ndarray
         ``d_green_dr(r, kf)``, complex128, shape matching the leading
         dimensions of e_r.
-    e_r : np.ndarray, shape (..., 3)
+    e_r : ndarray, shape (..., 3)
         Unit vector pointing FROM the source TO the observation point.
         Reversing this direction flips the sign of the result.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as e_r.
     """
     return dgdr[..., None] * e_r
@@ -143,9 +143,9 @@ def gradient_green(r: np.ndarray, e_r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
-    e_r : np.ndarray, shape (..., 3)
+    e_r : ndarray, shape (..., 3)
         Unit vector pointing FROM the source TO the observation point.
         Reversing this direction flips the sign of the result. Leading
         dimensions must match r.
@@ -154,7 +154,7 @@ def gradient_green(r: np.ndarray, e_r: np.ndarray, kf: float) -> np.ndarray:
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as e_r.
     """
     return gradient_green_from(d_green_dr(r, kf), e_r)
@@ -168,14 +168,14 @@ def aux_fun_h_from(dgdr: np.ndarray, r: np.ndarray) -> np.ndarray:
 
     Parameters
     ----------
-    dgdr : np.ndarray
+    dgdr : ndarray
         ``d_green_dr(r, kf)``, complex128, same shape as r.
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return dgdr / r
@@ -189,14 +189,14 @@ def aux_fun_h(r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
     kf : float
         Wavenumber, in rad/m.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return aux_fun_h_from(d_green_dr(r, kf), r)
@@ -210,16 +210,16 @@ def aux_fun_s_from(g: np.ndarray, h: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    g : np.ndarray
+    g : ndarray
         ``green(r, kf)``, complex128.
-    h : np.ndarray
+    h : ndarray
         ``aux_fun_h(r, kf)``, complex128, same shape as g.
     kf : float
         Wavenumber, in rad/m.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as g.
     """
     return kf**2 * g + 3 * h
@@ -233,14 +233,14 @@ def aux_fun_s(r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
     kf : float
         Wavenumber, in rad/m.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, same shape as r.
     """
     return aux_fun_s_from(green(r, kf), aux_fun_h(r, kf), kf)
@@ -261,19 +261,19 @@ def hessian_green_from(h: np.ndarray, s: np.ndarray, e_r: np.ndarray) -> np.ndar
 
     Parameters
     ----------
-    h : np.ndarray
+    h : ndarray
         ``aux_fun_h(r, kf)``, complex128, shape matching the leading
         dimensions of e_r.
-    s : np.ndarray
+    s : ndarray
         ``aux_fun_s(r, kf)``, complex128, same shape as h.
-    e_r : np.ndarray, shape (..., 3)
+    e_r : ndarray, shape (..., 3)
         Unit vector pointing FROM the source TO the observation point.
         The Hessian is even in e_r, so its direction does not affect the
         result.
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, shape ``e_r.shape + (3,)``, i.e. ``(..., 3, 3)``.
     """
     outer_term = e_r[..., :, None] * e_r[..., None, :]
@@ -292,9 +292,9 @@ def hessian_green(r: np.ndarray, e_r: np.ndarray, kf: float) -> np.ndarray:
 
     Parameters
     ----------
-    r : np.ndarray
+    r : ndarray
         Distance between source and observation point, in meters.
-    e_r : np.ndarray, shape (..., 3)
+    e_r : ndarray, shape (..., 3)
         Unit vector pointing FROM the source TO the observation point.
         Leading dimensions must match r.
     kf : float
@@ -302,7 +302,7 @@ def hessian_green(r: np.ndarray, e_r: np.ndarray, kf: float) -> np.ndarray:
 
     Returns
     -------
-    np.ndarray
+    ndarray
         Complex128 array, shape ``(..., 3, 3)``.
     """
     return hessian_green_from(aux_fun_h(r, kf), aux_fun_s(r, kf), e_r)
