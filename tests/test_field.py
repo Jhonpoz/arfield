@@ -456,6 +456,50 @@ def test_the_inputs_are_read_once_and_then_the_geometry_is_fixed():
     )
 
 
+INPUTS = ("targets", "sources", "kf", "medium")
+
+
+@pytest.mark.parametrize("name", INPUTS)
+def test_the_inputs_cannot_be_reassigned(name):
+    """Every table is built from the inputs as they were at construction.
+
+    Rebinding one afterwards would leave the cached tables describing the
+    old value while the methods read the new one. With ``kf`` reassigned,
+    `velocity` would mix tables built at one frequency with an Euler factor
+    at another, and nothing would signal it. The value assigned is
+    irrelevant; what is under test is the assignment itself.
+    """
+    field, _ = field_for()
+    with pytest.raises(AttributeError):
+        setattr(field, name, None)
+
+
+@pytest.mark.parametrize("name", INPUTS)
+def test_a_refused_assignment_leaves_the_input_in_place(name):
+    """Refusing is not enough if the old value is lost on the way.
+
+    Kept apart from the test above so that a failure says which of the two
+    broke: the refusal, or the value behind it.
+    """
+    field, _ = field_for()
+    original = getattr(field, name)
+    with pytest.raises(AttributeError):
+        setattr(field, name, None)
+    assert getattr(field, name) is original
+
+
+def test_the_inputs_are_stored_not_copied():
+    """The arrays handed in are the arrays held, as the docstring promises.
+
+    A property that returned a copy would double the memory of every
+    target block, and no other test would notice.
+    """
+    targets, _, sources = scene()
+    field = Field(targets, sources, KF, Medium(C, RHO))
+    assert field.targets is targets
+    assert field.sources is sources
+
+
 def test_the_tables_have_the_shapes_and_dtypes_of_their_definitions():
     """A real table and a complex one, and the pair axis before the source."""
     field, _ = field_for()
