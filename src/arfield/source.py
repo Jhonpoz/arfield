@@ -171,7 +171,7 @@ class Source:
         leaves every caller of this property untouched.
 
         It exists because a length has to come from somewhere.
-        `solver.rayleigh_strength` broadcasts its arguments, so a scalar
+        `solver.baffled_strength` broadcasts its arguments, so a scalar
         velocity and a scalar area give back a single number rather than one
         strength per source, and `field.pressure` refuses that: matmul will
         not take a zero-dimensional operand. Reading this instead of the

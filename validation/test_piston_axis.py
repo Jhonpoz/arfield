@@ -171,7 +171,7 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
     )
     v0 = np.full(len(disc), V0, dtype=np.complex128)
     a_solved = arf.solve_strength(matrix, v0)
-    a_rayleigh = arf.rayleigh_strength(V0, layer.cell_areas, KF, C, RHO)
+    a_rayleigh = arf.baffled_strength(V0, layer.cell_areas, KF, C, RHO)
 
     rs = float(layer.rs)
     field = arf.Field(targets, layer.positions, KF)

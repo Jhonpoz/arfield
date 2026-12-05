@@ -52,7 +52,7 @@ Two floors are expected and asserted as plateaus, not as convergence:
   baffle and a free layer of monopoles has none; see `HALLAZGOS_hito1.md`,
   section 7.
 - The Rayleigh branch on the pulsating sphere is twice the closed form,
-  because `rayleigh_strength` carries the baffle's factor of two by design.
+  because `baffled_strength` carries the baffle's factor of two by design.
   The benchmark asserts that it fails.
 
 ## Benchmarks

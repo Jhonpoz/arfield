@@ -23,7 +23,7 @@ Three things the flat piston could not test, and one it could not show:
 * **Symmetry.** At fixed radius ``|p|`` is a constant in the continuum, so
   its spread over a shell is mesh error alone, with no closed form in the
   comparison at all.
-* **The Rayleigh branch fails, and must.** ``rayleigh_strength`` carries the
+* **The Rayleigh branch fails, and must.** ``baffled_strength`` carries the
   factor of two of a rigid infinite baffle, and a sphere radiating into free
   space has no baffle. The branch comes out at twice the closed form, which
   the docstring of that function predicts; asserting it here is what keeps
@@ -177,7 +177,7 @@ def sphere_case(density: int, alpha: float = ALPHA) -> dict:
     a_solved = arf.solve_strength(
         matrix, np.full(len(surface), V0, dtype=np.complex128)
     )
-    a_rayleigh = arf.rayleigh_strength(V0, layer.cell_areas, KF, C, RHO)
+    a_rayleigh = arf.baffled_strength(V0, layer.cell_areas, KF, C, RHO)
 
     # The mesh nodes scaled out to the shell radius: an equal-area cloud
     # that already exists.

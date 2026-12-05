@@ -73,7 +73,7 @@ from .field import Field, pressure, velocity, velocity_gradient
 from .influence import compute_euler_gradn_green_TS
 from .medium import Medium
 from .particle import Particle
-from .solver import rayleigh_strength, solve_strength
+from .solver import baffled_strength, solve_strength
 from .source import Source
 
 __all__ = [
@@ -81,9 +81,9 @@ __all__ = [
     "Medium",
     "Particle",
     "Source",
+    "baffled_strength",
     "compute_euler_gradn_green_TS",
     "pressure",
-    "rayleigh_strength",
     "solve_strength",
     "velocity",
     "velocity_gradient",

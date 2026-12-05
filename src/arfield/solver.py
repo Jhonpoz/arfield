@@ -11,7 +11,7 @@ the DPSM that inverts anything, and it contains no physics at all. It does
 not know that the matrix came from a Green's function or that the vector is
 a surface velocity, and it depends on nothing else in this package.
 
-`rayleigh_strength` hands each element a strength from a closed form, with
+`baffled_strength` hands each element a strength from a closed form, with
 no system and no interaction between sources. It is the opposite balance:
 all physics, no algebra. It also carries a hypothesis the other one does
 not -- a rigid infinite baffle -- which nothing in its arguments can check.
@@ -31,7 +31,7 @@ reach.
 
 import numpy as np
 
-__all__ = ["rayleigh_strength", "solve_strength"]
+__all__ = ["baffled_strength", "solve_strength"]
 
 
 def solve_strength(matrix: np.ndarray, v0: np.ndarray) -> np.ndarray:
@@ -82,10 +82,10 @@ def solve_strength(matrix: np.ndarray, v0: np.ndarray) -> np.ndarray:
     return np.linalg.solve(matrix, v0)
 
 
-def rayleigh_strength(
+def baffled_strength(
     v0: np.ndarray, cell_area: np.ndarray, kf: float, c: float, rho: float
 ) -> np.ndarray:
-    """Source strengths assigned element by element, with no system to solve.
+    """Source strengths for a surface in a rigid infinite baffle, and only there.
 
     The discretized Rayleigh-Sommerfeld integral: each element is handed the
     strength that a patch of surface of its own area, moving at its own
