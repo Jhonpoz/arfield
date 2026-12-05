@@ -8,7 +8,11 @@ version = "0.1.1"
 description = "Acoustic radiation force fields via the distributed point source method"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+# The license is under review by the university's technology transfer
+# office. Until it is decided no license is granted, and this placeholder
+# replaces the MIT declared at scaffolding so the metadata does not promise
+# one. LicenseRef- is the SPDX prefix for an identifier outside the list.
+license = "LicenseRef-Pending"
 authors = [{ name = "Jhon F. Pazos Ospina" }]
 keywords = ["DPSM", "acoustic levitation", "acoustic radiation force", "ultrasonics"]
 # SciPy is not imported under src/ yet. It stays a dependency because the
