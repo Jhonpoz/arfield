@@ -1151,7 +1151,7 @@ def sphere(
     plausible field still comes out. Nothing downstream can check it, because
     nothing downstream knows the surface is closed.
 
-    **`solver.rayleigh_strength` does not apply to a pulsating sphere.** Its
+    **`solver.baffled_strength` does not apply to a pulsating sphere.** Its
     factor of two is the image of a rigid baffle, and a surface radiating into
     free space is the case its own docstring names as overestimated by exactly
     that factor in the quasi-static limit, and by more as ``ka`` grows. The
