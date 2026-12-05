@@ -53,8 +53,24 @@ def test_an_auxetic_solid_is_accepted():
         dict(c_t=-1.0),
         dict(c_l=700.0, c_t=900.0),  # swapped
         dict(c_l=(4 / 3) ** 0.5 * 700.0),  # bulk modulus exactly zero
+        # One ulp above the boundary of c_l**2 > 4/3 * c_t**2: the squares
+        # compare greater, yet the modulus as kappa computes it is 0.0.
+        dict(rho=5101.455007885861, c_l=2646.0656607727583, c_t=2291.5600823108653),
+        dict(c_l=-900.0),
+        dict(radius=0.0),
+        dict(radius=-1e-3),
     ],
-    ids=["rho zero", "rho negative", "c_t negative", "speeds swapped", "K zero"],
+    ids=[
+        "rho zero",
+        "rho negative",
+        "c_t negative",
+        "speeds swapped",
+        "K zero",
+        "K rounds to zero",
+        "c_l negative",
+        "radius zero",
+        "radius negative",
+    ],
 )
 def test_construction_rejects_a_non_positive_bulk_modulus(changes):
     with pytest.raises(ValueError, match="Invalid particle properties"):

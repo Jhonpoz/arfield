@@ -75,6 +75,23 @@ def _f1_f2_coefficients(particle: Particle, medium: Medium) -> tuple[float, floa
     return f1, f2
 
 
+def _check_targets(p, v, dv=None) -> None:
+    """Raise if the field arrays disagree on the targets they describe.
+
+    NumPy would broadcast a single target against many and pair one pressure
+    with every velocity, with no error.
+    """
+    if p.ndim != 1 or v.shape != (p.shape[0], 3):
+        raise ValueError(
+            f"p must be (M,) and v (M, 3) with the same M, got p {p.shape} "
+            f"and v {v.shape}"
+        )
+    if dv is not None and dv.shape != (p.shape[0], 3, 3):
+        raise ValueError(
+            f"dv must be (M, 3, 3) with the M of p, got p {p.shape} and dv {dv.shape}"
+        )
+
+
 def potential(p, v, particle: Particle, medium: Medium) -> np.ndarray:
     """Time-averaged Gor'kov potential at every target.
 
@@ -123,6 +140,8 @@ def potential(p, v, particle: Particle, medium: Medium) -> np.ndarray:
     ----------
     Bruus, H., *Lab Chip* 12, 1014 (2012), Eqs. 8 and 27.
     """
+    p, v = np.asarray(p), np.asarray(v)
+    _check_targets(p, v)
     f1, f2 = _f1_f2_coefficients(particle, medium)
     volume = 4 / 3 * np.pi * particle.radius**3
     term1 = f1 * (p * np.conjugate(p)).real / (4 * medium.rho * medium.c**2)
@@ -200,6 +219,8 @@ def force(p, v, dv, kf, particle: Particle, medium: Medium) -> np.ndarray:
     ----------
     Bruus, H., *Lab Chip* 12, 1014 (2012), Eq. 27.
     """
+    p, v, dv = np.asarray(p), np.asarray(v), np.asarray(dv)
+    _check_targets(p, v, dv)
     dp = 1j * kf * medium.c * medium.rho * v
     dp2 = 2 * (np.conjugate(p[:, None]) * dp).real
     dv2 = 2 * (np.einsum("mij,mj->mi", dv, np.conjugate(v))).real
@@ -226,6 +247,8 @@ def force_from_potential(U, *spacings) -> tuple[np.ndarray, ...]:
         order as the axes. One scalar per axis; a single scalar for all of
         them; or one coordinate array per axis for a non-uniform grid. A
         count that matches neither raises `TypeError` from `numpy.gradient`.
+        None at all raises `TypeError` here: `numpy.gradient` would assume
+        unit spacing and return joules per grid index, not newtons.
 
     Returns
     -------
@@ -262,6 +285,8 @@ def force_from_potential(U, *spacings) -> tuple[np.ndarray, ...]:
     6.5, 1.6 and 0.26 percent at spacings of ``wavelength / 20``, ``/ 40``
     and ``/ 100``, measured on ``cos(2 * kf * z)``.
     """
+    if not spacings:
+        raise TypeError("force_from_potential needs the grid spacing, in meters")
     grads = np.gradient(U, *spacings)
     if U.ndim == 1:
         grads = (grads,)

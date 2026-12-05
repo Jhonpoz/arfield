@@ -37,11 +37,15 @@ read. A fluid particle is `c_t = 0`, and the property reduces to
 `1 / (rho * c_l**2)`: one class covers solids, droplets and bubbles.
 
 **Construction rejects a non-positive bulk modulus**: `rho > 0`,
-`c_t >= 0`, and `c_l**2 > 4/3 * c_t**2`, each a `ValueError` naming the
-values received. The last check also catches `c_l` and `c_t` passed in
-swapped order: a real solid has `c_l > c_t`, so the swapped ratio falls
-below one, and therefore below `sqrt(4/3)`. `radius` is not checked; it
-does not enter `kappa`.
+`c_t >= 0`, `c_l > 0`, and `c_l**2 > 4/3 * c_t**2`, each a `ValueError`
+naming the values received. The last check also catches `c_l` and `c_t`
+passed in swapped order: a real solid has `c_l > c_t`, so the swapped ratio
+falls below one, and therefore below `sqrt(4/3)`. It is evaluated as the
+bulk modulus itself, with the expression `kappa` divides by: a comparison
+of the squares rounds differently, and one ulp above the boundary it passed
+while `kappa` divided by an exact zero. `radius > 0` is checked too. It does
+not enter `kappa`, but it enters every force through the volume, and a
+negative radius flips the sign of the Gor'kov potential.
 
 **The monopole and dipole coefficients stay out of `Particle`.** `f1` and
 `f2` belong to Gor'kov and live in `gorkov`, which takes a `Particle` and a
@@ -69,8 +73,8 @@ that served one force model's combination would be pulled two ways.
   used it when this was decided.
 - `kappa` costs one division per read and cannot fall out of step with the
   speeds, since the object is frozen.
-- `c_l` is checked only through its square, so a negative `c_l` passes and
-  gives the same `kappa` as its absolute value.
+- `c_l` is checked for sign as well as through its square. Gor'kov alone
+  would not notice a negative `c_l`, but GLMT forms a wavenumber from it.
 - Losses, viscosity and thermal effects in the particle are outside this
   model. A lossy particle would need complex speeds, which the checks above
   do not admit.

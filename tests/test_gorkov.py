@@ -181,3 +181,20 @@ def test_force_from_potential_keeps_axis_order_on_a_2d_grid():
 def test_force_from_potential_returns_a_tuple_in_1d():
     (F,) = force_from_potential(np.array([0.0, 1.0, 4.0]), 1.0)
     assert F == pytest.approx([-1.0, -2.0, -3.0])
+
+
+def test_force_from_potential_requires_the_spacing():
+    """Without it numpy.gradient assumes 1 and returns J per index, not N."""
+    with pytest.raises(TypeError, match="spacing"):
+        force_from_potential(np.array([0.0, 1.0, 4.0]))
+
+
+def test_a_single_pressure_is_not_broadcast_over_many_velocities():
+    """p at one target with v over several would pair it with every row."""
+    p, v, dv = standing_wave(np.linspace(0.0, 1e-3, 4))
+    with pytest.raises(ValueError, match="same M"):
+        potential(p[:1], v, EPS, AIR)
+    with pytest.raises(ValueError, match="same M"):
+        force(p[:1], v, dv, KF, EPS, AIR)
+    with pytest.raises(ValueError, match="dv must be"):
+        force(p, v, dv[:1], KF, EPS, AIR)

@@ -29,12 +29,14 @@ class Particle:
     Raises
     ------
     ValueError
-        If ``rho <= 0``, ``c_t < 0``, or ``c_l**2 <= 4/3 * c_t**2``. Together
-        they keep the bulk modulus ``rho * (c_l**2 - 4/3 * c_t**2)`` strictly
-        positive, so ``kappa`` is finite and positive. The last check also
-        catches ``c_l`` and ``c_t`` passed in swapped order. A non-positive
-        bulk modulus would otherwise yield a negative or infinite ``kappa``
-        and plausible-looking forces.
+        If ``radius <= 0``, ``rho <= 0``, ``c_t < 0``, ``c_l <= 0``, or the
+        bulk modulus ``rho * (c_l**2 - 4/3 * c_t**2)`` is not strictly
+        positive as ``kappa`` computes it, so ``kappa`` is finite and
+        positive. The last check also catches ``c_l`` and ``c_t`` passed in
+        swapped order. A non-positive bulk modulus would otherwise yield a
+        negative or infinite ``kappa`` and plausible-looking forces; a
+        negative radius flips the sign of the Gor'kov potential and moves the
+        traps from the pressure nodes to the antinodes.
 
     Notes
     -----
@@ -46,7 +48,6 @@ class Particle:
     Expanded polystyrene, the usual load in airborne levitation, can be
     auxetic: ``rho = 13.8``, ``c_l = 900``, ``c_t = 700`` gives a Poisson's
     ratio of about -0.27, and a positive-ratio check would reject it.
-    ``radius`` is not checked: it does not enter ``kappa``.
 
     Frozen, so that a particle cannot be edited between two calls and leave
     results that were computed with different material.
@@ -58,6 +59,11 @@ class Particle:
     c_t: float  # m/s, transverse wave speed
 
     def __post_init__(self):
+        if not self.radius > 0:
+            raise ValueError(
+                "Invalid particle properties: radius must be > 0, "
+                f"got radius={self.radius}"
+            )
         if not self.rho > 0:
             raise ValueError(
                 f"Invalid particle properties: rho must be > 0, got rho={self.rho}"
@@ -67,11 +73,20 @@ class Particle:
                 "Invalid particle properties: c_t must be >= 0 (0 for a fluid), "
                 f"got c_t={self.c_t}"
             )
-        if not self.c_l**2 > 4 / 3 * self.c_t**2:
+        if not self.c_l > 0:
+            raise ValueError(
+                f"Invalid particle properties: c_l must be > 0, got c_l={self.c_l}"
+            )
+        # The same expression `kappa` divides by, so that a particle which
+        # passes here cannot round to a zero modulus there.
+        if not 0 < self._bulk_modulus() < float("inf"):
             raise ValueError(
                 "Invalid particle properties: c_l^2 must be > 4/3 * c_t^2, "
                 f"got c_l={self.c_l}, c_t={self.c_t}"
             )
+
+    def _bulk_modulus(self) -> float:
+        return self.rho * self.c_l**2 - 4 / 3 * self.rho * self.c_t**2
 
     @property
     def kappa(self) -> float:
@@ -80,4 +95,4 @@ class Particle:
         ``kappa = 1 / K``, with ``K = rho * c_l**2 - 4/3 * rho * c_t**2``. For a
         fluid particle, ``c_t = 0`` and this reduces to ``1 / (rho * c_l**2)``.
         """
-        return 1 / (self.rho * self.c_l**2 - 4 / 3 * self.rho * self.c_t**2)
+        return 1 / self._bulk_modulus()
