@@ -25,7 +25,7 @@ quarter of the cost of a table on the machine measured, bandwidth-bound; two
 spare ones are half a table of work for nothing.
 
 Neither waste needed a measurement to decide, and this ADR records why the
-project's "measure before optimising" rule did not apply. That rule is for
+project's "measure before optimizing" rule did not apply. That rule is for
 choices with a cost on both sides. Here one option gives the identical result
 with strictly fewer operations, no extra memory and no new concept: it
 dominates, and the measurement can only report how much was saved, not
@@ -74,7 +74,7 @@ matters.
 **Plain spellings with no caller are still kept for `h`, `s` and the
 Hessian.** They are the definitions the tests check against, and the
 Hessian's plain form is what a single-point evaluation (Marzo-style phase
-optimisation at one target, `M = 1`) will use. They are one line each.
+optimization at one target, `M = 1`) will use. They are one line each.
 
 **Function order in the module follows the chain, not the alphabet.** Each
 function appears after the ones it calls; `__all__` stays alphabetical.

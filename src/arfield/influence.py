@@ -47,7 +47,7 @@ def compute_green_TS(targets: np.ndarray, sources: np.ndarray, kf: float) -> np.
     difference array, reduces it to distances and drops it on return, so
     the peak of this call is that array plus the returned matrix: about
     ``40 * M * N`` bytes, against ``16 * M * N`` returned. Before ADR 0013
-    the unit vectors were built, normalised and discarded as well, which
+    the unit vectors were built, normalized and discarded as well, which
     put the peak at 614 MB for a 154 MB result at ``M = 20000``,
     ``N = 480``; the distances-only path is the fix that docstring
     promised.

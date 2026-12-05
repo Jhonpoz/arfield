@@ -10,7 +10,7 @@ Related: 0002 (array shapes and naming), 0009 (signatures take point arrays),
 
 `influence.compute_green_TS` needs distances and nothing else, but the only
 function `pairwise` offered returned distances *and* unit vectors. The unit
-vectors were built, normalised in place and discarded: an unused `(M, N, 3)`
+vectors were built, normalized in place and discarded: an unused `(M, N, 3)`
 float64 array of `24 * M * N` bytes, the largest single allocation of the
 call. Measured at `M = 20000`, `N = 480`, 230 MB of a 614 MB peak. The
 docstring of `compute_green_TS` recorded the waste and stated that the fix
@@ -27,7 +27,7 @@ That rebuilt the difference array a second time inside the callee and doubled
 the temporaries `separation` had been written to avoid; the memory test that
 guards its peak would have caught it. The structural reason is that
 `separation` needs *its own* difference array for two things, the distance
-and the in-place normalisation, and no function that receives `(targets,
+and the in-place normalization, and no function that receives `(targets,
 sources)` rather than that array can reuse it.
 
 ## Decision
@@ -38,7 +38,7 @@ Two private helpers and two public functions:
     _distance(R_TSj)                -> (M, N)      the only norm
     separation_distance(targets, sources) = _distance(_difference(...))
     separation(targets, sources):   builds one difference, takes its
-                                    distance, normalises it in place
+                                    distance, normalizes it in place
 
 **`_difference` is the only place coordinates are subtracted and the only
 place their dtype is decided.** Integer and float32 input are converted to
@@ -62,9 +62,9 @@ evaluation (ADR 0012) makes the count of difference arrays matter.
 
 **Refuse non-float64 input explicitly, in both functions.** The stricter
 contract: a caller who wrote `np.array([[0, 0, 1]])` without a decimal point
-learns about it. Rejected in favour of converting because arrays assembled by
+learns about it. Rejected in favor of converting because arrays assembled by
 hand — in tests and notebooks, the supported case — are exactly where an
-integer sneaks in, and `Source` already normalises what comes through it.
+integer sneaks in, and `Source` already normalizes what comes through it.
 Either policy is defensible; what was not defensible was two functions with
 different policies. The test `test_integer_input_is_converted_by_both_public_
 functions` fixes the chosen one and is the one to invert if it ever changes.

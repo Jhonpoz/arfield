@@ -256,7 +256,7 @@ class Field:
         batched matmul promotes the unit vectors to ``complex128`` and
         allocates the very array this route exists to avoid: 276 MB of peak
         against 1 MB for the einsum, measured at ``M = 4000``, ``N = 1500``.
-        The measurement that favours ``matmul`` over ``einsum`` elsewhere in
+        The measurement that favors ``matmul`` over ``einsum`` elsewhere in
         the package was taken with two large operands of the same dtype and
         does not carry over here.
 

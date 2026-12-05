@@ -139,7 +139,7 @@ class Mesh:
     Attributes
     ----------
     points : ndarray, shape (K, 3)
-        Node coordinates, in metres.
+        Node coordinates, in meters.
     normal : ndarray, shape (3,) or (K, 3)
         Unit normal of the surface. ``(3,)`` when it is the same for every
         node, which is every flat shape here; ``(K, 3)`` for a curved one,
@@ -153,7 +153,7 @@ class Mesh:
         equally valid ones, and nothing downstream may depend on *which* one.
         It exists for the one-point quadrature that imposes the boundary
         condition as a cell average, where the collocation point sits a
-        distance ``xi`` from the cell centre along a tangent; on a hexagonal
+        distance ``xi`` from the cell center along a tangent; on a hexagonal
         lattice the representative point is a circle, so any tangent serves.
 
         Stored rather than derived from `normal` on demand, for two reasons:
@@ -164,12 +164,12 @@ class Mesh:
         recipe but a theorem -- no continuous non-vanishing tangent field
         exists on one -- so a stored field is the only honest option.
     cell_area : float
-        Area one node stands for, in square metres. A scalar because every
+        Area one node stands for, in square meters. A scalar because every
         lattice here is uniform. Consumers may multiply by it but must not
         sum or index it, so that widening it to ``(K,)`` later stays a
         non-breaking change.
     exact_area : float
-        Area of the outline in closed form, in square metres.
+        Area of the outline in closed form, in square meters.
     grid_shape : tuple[int, int] or None
         Shape to reshape a per-node quantity back into a grid, or ``None``
         when the nodes do not form one. Only rectangles have it: a mask
@@ -338,7 +338,7 @@ class Mesh:
 def rotation(axis: ArrayLike, angle: float) -> np.ndarray:
     """Rotation matrix about an arbitrary axis through the origin.
 
-    Rodrigues' formula. ``axis`` need not be normalised; ``angle`` is in
+    Rodrigues' formula. ``axis`` need not be normalized; ``angle`` is in
     radians, positive by the right-hand rule.
     """
     axis = np.asarray(axis, dtype=np.float64)
@@ -360,7 +360,7 @@ def rotation(axis: ArrayLike, angle: float) -> np.ndarray:
 def _as_center(center: ArrayLike | None) -> np.ndarray:
     """Return ``center`` as a ``(3,)`` float64 array; ``None`` means origin.
 
-    A two-component centre is rejected rather than promoted, so that a caller
+    A two-component center is rejected rather than promoted, so that a caller
     who means a point in space never has a component silently dropped.
     """
     if center is None:
@@ -415,7 +415,7 @@ def _embed(
 def hex_lattice(a: float, b: float, pitch: float) -> tuple[np.ndarray, np.ndarray]:
     """Nodes of a hexagonal lattice filling the box ``[-a, a] x [-b, b]``.
 
-    Every node has six neighbours at distance ``pitch``. Rows are spaced
+    Every node has six neighbors at distance ``pitch``. Rows are spaced
     ``sqrt(3) / 2 * pitch`` apart along the second axis and are offset by half
     a pitch from one row to the next.
 
@@ -531,11 +531,11 @@ def vogel_lattice(radius: float, pitch: float) -> tuple[np.ndarray, np.ndarray]:
     Parameters
     ----------
     radius : float
-        Disc radius, in metres. Not a half-extent: unlike `hex_lattice` and
+        Disc radius, in meters. Not a half-extent: unlike `hex_lattice` and
         `rect_lattice` this fills a disc, not a box, so there is no second
         extent to pair it with.
     pitch : float
-        Node spacing, in metres, read through `vogel_count`: it fixes the
+        Node spacing, in meters, read through `vogel_count`: it fixes the
         cell area and the node count follows. The nearest-neighbour distance
         that comes out is about 0.89 times this value, not equal to it.
 
@@ -545,7 +545,7 @@ def vogel_lattice(radius: float, pitch: float) -> tuple[np.ndarray, np.ndarray]:
     its annulus into two pieces of equal area, which is what makes the node
     the representative of its cell rather than an arbitrary point inside it.
     Using ``+ 0`` would put every node on the inner rim of its annulus and
-    bias the whole mesh towards the centre.
+    bias the whole mesh towards the center.
 
     Equal assigned area is not equal *territory*. Measured against the
     Voronoi cells clipped to the disc, the real area of a node's cell runs
@@ -560,9 +560,9 @@ def vogel_lattice(radius: float, pitch: float) -> tuple[np.ndarray, np.ndarray]:
 
     Nearest-neighbour spacing is about ``0.956 * sqrt(cell_area)``, against
     ``1.075`` for a hexagonal lattice of the same cell area: at equal area
-    per node the neighbours here sit some 11 percent closer. That matters
+    per node the neighbors here sit some 11 percent closer. That matters
     wherever an offset is assumed small against the distance to the nearest
-    neighbour, which is the argument `source.tangent_displacement` rests on.
+    neighbor, which is the argument `source.tangent_displacement` rests on.
 
     Cells are not congruent either. In the interior 82 percent are hexagons
     and the rest are 5-7 defect pairs in equal numbers, so the claim that any
@@ -677,7 +677,7 @@ def fibonacci_lattice(
     Returns three ``(n, 3)`` arrays rather than the two in-plane coordinates
     the flat lattices return, and that difference is the point: a curved
     surface carries its frame at every node, and there is no plane to lift
-    from. The cap is centred on ``+z``; `sphere` turns it afterwards.
+    from. The cap is centered on ``+z``; `sphere` turns it afterwards.
     Ordered from the pole outwards.
 
     Splits the surface into ``n`` bands of equal ``z`` and puts one node in
@@ -704,7 +704,7 @@ def fibonacci_lattice(
     about half the nominal area while ``rs`` still uses the nominal one.
 
     The tangent is the tangent of the generating spiral, ``d(point)/di``,
-    normalised. It is perpendicular to the normal by construction and not by
+    normalized. It is perpendicular to the normal by construction and not by
     correction: the points lie on a sphere, so ``|P|`` is constant and
     ``dP/di . P = 0`` identically; measured, the worst cosine is 3e-16. It
     does not vanish at the poles either, where the azimuthal part shrinks as
@@ -826,16 +826,16 @@ def circle(
     plane: str = "xy",
     lattice: str = "hex",
 ) -> Mesh:
-    """Disc of radius ``radius``, centred on ``center``, spanning ``plane``.
+    """Disc of radius ``radius``, centered on ``center``, spanning ``plane``.
 
     Parameters
     ----------
     radius
-        Disc radius, in metres.
+        Disc radius, in meters.
     pitch
-        Node spacing, in metres.
+        Node spacing, in meters.
     center
-        ``(3,)`` position of the disc centre. Defaults to the origin.
+        ``(3,)`` position of the disc center. Defaults to the origin.
     plane
         ``'xy'``, ``'xz'`` or ``'yz'``.
     lattice
@@ -881,13 +881,13 @@ def vogel_circle(
     Parameters
     ----------
     radius
-        Disc radius, in metres.
+        Disc radius, in meters.
     pitch
-        Node spacing, in metres, read through `vogel_count`. Chosen so that
+        Node spacing, in meters, read through `vogel_count`. Chosen so that
         this mesh and ``circle(radius, pitch, lattice='hex')`` carry the same
         cell area, up to the rounding of the node count.
     center
-        ``(3,)`` position of the disc centre. Defaults to the origin.
+        ``(3,)`` position of the disc center. Defaults to the origin.
     plane
         ``'xy'``, ``'xz'`` or ``'yz'``.
 
@@ -933,7 +933,7 @@ def rectangle(
     center: ArrayLike | None = None,
     plane: str = "xy",
 ) -> Mesh:
-    """Rectangle centred on ``center``, spanning ``plane``.
+    """Rectangle centered on ``center``, spanning ``plane``.
 
     ``width`` and ``height`` are full side lengths, not half-extents, and
     they run along the first and second axis of ``plane`` respectively: with
@@ -985,7 +985,7 @@ def polygon(
         raise ValueError(f"vertices must have shape (V, 2), got {vertices.shape}")
     center = _as_center(center)
 
-    # Bounding box of the outline, per axis. Its centre is where the lattice
+    # Bounding box of the outline, per axis. Its center is where the lattice
     # is anchored; the vertex mean would be a different point for any outline
     # that is not centrally symmetric.
     low = vertices.min(axis=0)
@@ -1115,19 +1115,19 @@ def sphere(
     Parameters
     ----------
     radius
-        Sphere radius, in metres.
+        Sphere radius, in meters.
     pitch
-        Node spacing, in metres, read through `fibonacci_count`. Chosen so
+        Node spacing, in meters, read through `fibonacci_count`. Chosen so
         that this mesh and a flat one of the same ``pitch`` carry the same
         cell area, and therefore the same ``rs`` and the same tangential
         offset.
     half_angle
         Cap half-angle in radians, measured from ``axis``. Default ``pi``.
     center
-        ``(3,)`` position of the sphere centre. Defaults to the origin. This
-        is the centre of curvature, not a point on the surface.
+        ``(3,)`` position of the sphere center. Defaults to the origin. This
+        is the center of curvature, not a point on the surface.
     axis
-        Direction the cap points, needing no normalisation. Default ``+z``.
+        Direction the cap points, needing no normalization. Default ``+z``.
         ``(0, 0, -1)`` is the southern cap, and is exact: both poles avoid
         Rodrigues entirely. On a closed sphere this only turns the spiral and
         changes nothing observable.

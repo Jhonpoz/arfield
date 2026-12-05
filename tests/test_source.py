@@ -303,7 +303,7 @@ def test_stored_arrays_are_c_contiguous(name):
     Mesh.normals is a stride-zero broadcast view, and np.array defaults to
     order='K', which preserves the layout of whatever it is given -- so
     normals and tangents used to land Fortran-contiguous while their
-    neighbours were C. It costs no measurable time either way; what it costs
+    neighbors were C. It costs no measurable time either way; what it costs
     is a surprise the day these arrays reach numba or a raw buffer.
     """
     assert getattr(make_layer(), name).flags.c_contiguous

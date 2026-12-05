@@ -102,7 +102,7 @@ def test_pressure_matches_a_direct_sum():
 def test_pressure_is_linear_in_the_strengths():
     """Superposition, which is the whole content of step five.
 
-    Catches a normalisation by N and an abs() slipped in anywhere: both
+    Catches a normalization by N and an abs() slipped in anywhere: both
     leave the shape and the order of magnitude untouched.
     """
     targets, first, sources = scene(seed=1)
@@ -135,7 +135,7 @@ def test_a_rigid_translation_leaves_the_pressure_alone():
     """Free space has no origin: only the differences matter.
 
     Catches a coordinate read from an absolute position instead of from the
-    separation, which on a piston centred at the origin is invisible.
+    separation, which on a piston centered at the origin is invisible.
     """
     targets, source_strengths, sources = scene(seed=3)
     shift = np.array([0.7, -0.2, 1.3])
@@ -309,7 +309,7 @@ def test_velocity_has_three_components_per_target_and_is_complex():
 def test_read_only_inputs_are_accepted():
     """Source freezes its arrays, and Source.positions is what gets passed.
 
-    Nothing here needs to write into its inputs, but separation normalises
+    Nothing here needs to write into its inputs, but separation normalizes
     in place, and an in-place step one array too early would fail only when
     fed a real Source -- never in a test built from fresh arrays.
     """

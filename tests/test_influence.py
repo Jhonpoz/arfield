@@ -97,7 +97,7 @@ def test_read_only_inputs_are_accepted():
     """Source freezes its arrays, and they are what these functions receive.
 
     Nothing in the assembly needs to write into its inputs, but separation
-    normalises in place, and an in-place step one array too early would fail
+    normalizes in place, and an in-place step one array too early would fail
     only when fed a real Source -- never in a test built from fresh arrays.
     """
     m = disc()

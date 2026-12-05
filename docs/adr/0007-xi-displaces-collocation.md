@@ -12,7 +12,7 @@ solved branch of Milestone 1 from a 34 per cent deficit to a few per cent. A
 point source at a retreat distance `rs` behind the surface does not produce the
 same normal velocity everywhere on its cell: the velocity peaks directly above
 the source and falls off across the cell. Imposing the boundary condition at the
-cell centre therefore imposes the peak rather than the average, and the assembled
+cell center therefore imposes the peak rather than the average, and the assembled
 system asks every source for too little strength. The correction is to separate
 the collocation point from its own source by a tangential distance `xi`, whose
 closed form is in `tangent_displacement`.
@@ -55,7 +55,7 @@ of an on-axis curve is not the axis of the emitting disc. At the default
 `alpha = 0.25` the offset is `xi = 0.567 * r_c`, which for a lambda/7 mesh at
 40 kHz is about 0.36 mm.
 
-**And the derivation is stated about a source under the centre of its cell.**
+**And the derivation is stated about a source under the center of its cell.**
 Section 2 averages `v_n` over a cell produced by a source directly beneath it,
 then asks where to evaluate in order to recover that average. Moving the source
 means the quantity being averaged is no longer the quantity that was averaged.
@@ -128,7 +128,7 @@ obtained remains valid. This ADR is not a bug fix for a wrong number; it is a
 decision that stops a wrong number from appearing later, on a surface where the
 tangent is not uniform.
 
-The aperture is now centred. Measured on the implemented version, with a lambda/7
+The aperture is now centered. Measured on the implemented version, with a lambda/7
 disc: `positions.mean(0) - points.mean(0)` is `[0, 0, -rs]`, with no in-plane
 component. Under the previous version it carried `xi` in the tangent direction.
 
@@ -142,6 +142,6 @@ surface. `tangent_displacement` warns about the division.
 On a curved surface, where `tangents` varies from node to node, the two branches
 stop being related by a global sign and stop assembling the same matrix. The
 argument above for the aperture then applies locally rather than globally, and
-this decision becomes the one that keeps each source under the centre of its own
+this decision becomes the one that keeps each source under the center of its own
 cell. That is the case this ADR is really written for; the flat piston is where
 it happens to be free.

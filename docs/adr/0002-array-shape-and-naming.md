@@ -77,7 +77,7 @@ solves the linear system.
 **dtype.** Every acoustic field array is `complex128`, stated explicitly at
 creation. Never inferred, never left to a default.
 
-**Units.** SI everywhere inside the package. No constructor accepts millimetres,
+**Units.** SI everywhere inside the package. No constructor accepts millimeters,
 not for convenience. Conversion happens in notebooks, visibly, or not at all.
 
 **Names.** Three influence arrays, named for what they contain:

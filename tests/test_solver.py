@@ -29,7 +29,7 @@ def test_the_identity_returns_the_velocity_unchanged():
     """With no coupling between sources, each one answers for its own point.
 
     The smallest statement of what the routine means, and the one that
-    localises a failure: if this passes and the next one does not, the
+    localizes a failure: if this passes and the next one does not, the
     problem is in the matrix, not here.
     """
     v0 = np.array([1.0 + 0.0j, 0.0 - 2.0j, 3.5 + 1.0j])
