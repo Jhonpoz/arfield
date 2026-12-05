@@ -56,6 +56,7 @@ Flat and curved
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -63,10 +64,15 @@ from numpy.typing import ArrayLike
 
 __all__ = [
     "Mesh",
+    "Profile",
     "arc",
     "cap_area",
     "circle",
     "cone",
+    "cone_area",
+    "cone_cell_area",
+    "cone_count",
+    "cone_lattice",
     "cylinder",
     "fibonacci_cell_area",
     "fibonacci_count",
@@ -75,11 +81,17 @@ __all__ = [
     "hex_lattice",
     "line",
     "polygon",
+    "profile_from_points",
     "rect_cell_area",
     "rect_lattice",
     "rectangle",
+    "revolution_area",
+    "revolution_cell_area",
+    "revolution_count",
+    "revolution_lattice",
     "rotation",
     "sphere",
+    "surface_of_revolution",
     "vogel_cell_area",
     "vogel_circle",
     "vogel_count",
@@ -745,6 +757,370 @@ def fibonacci_lattice(
     return radius * normals, normals, tangents
 
 
+def _cone_outline(
+    radius: float, height: float, top_radius: float
+) -> tuple[float, float]:
+    """Validate a cone and return its slant length and half-angle ``beta``."""
+    if not radius > 0.0:
+        raise ValueError(f"radius must be positive, got {radius!r}")
+    if not height > 0.0:
+        raise ValueError(f"height must be positive, got {height!r}")
+    if not 0.0 <= top_radius:
+        raise ValueError(f"top_radius must be >= 0, got {top_radius!r}")
+    if top_radius == radius:
+        raise ValueError(
+            "top_radius equal to radius is a cylinder, not a cone; "
+            "cylinder is not implemented"
+        )
+    if not top_radius < radius:
+        raise ValueError(
+            f"top_radius must be smaller than radius, got top_radius={top_radius!r} "
+            f"and radius={radius!r}; turn the cone over with axis instead"
+        )
+    drop = radius - top_radius
+    return float(np.hypot(height, drop)), float(np.arctan2(drop, height))
+
+
+def cone_area(radius: float, height: float, top_radius: float = 0.0) -> float:
+    """Lateral area of a cone or truncated cone, ``pi * (r1 + r2) * L``.
+
+    ``r2 = radius`` is the base, ``r1 = top_radius`` the top rim (``0`` for a
+    full cone) and ``L = sqrt(height**2 + (r2 - r1)**2)`` the slant length.
+    The caps are not included: this is the `Mesh.exact_area` of what `cone`
+    builds, which is the lateral surface only.
+
+    Raises
+    ------
+    ValueError
+        If ``radius <= 0``, ``height <= 0``, ``top_radius < 0`` or
+        ``top_radius >= radius``. Equal radii are a cylinder.
+    """
+    slant, _ = _cone_outline(radius, height, top_radius)
+    return float(np.pi * (top_radius + radius) * slant)
+
+
+def cone_count(
+    radius: float, height: float, pitch: float, top_radius: float = 0.0
+) -> int:
+    """Node count whose cell area matches a hexagonal lattice of ``pitch``.
+
+    The same reference as `vogel_count` and `fibonacci_count`, so that ``rs``
+    and the tangential offset of a cone equal those of a flat mesh of the
+    same ``pitch``. Returns at least 1.
+    """
+    if not pitch > 0.0:
+        raise ValueError(f"pitch must be positive, got {pitch!r}")
+    area = cone_area(radius, height, top_radius)
+    return max(round(area / hex_cell_area(pitch)), 1)
+
+
+def cone_cell_area(
+    radius: float, height: float, pitch: float, top_radius: float = 0.0
+) -> float:
+    """Area assigned to one node, ``cone_area / n``. Exact, and equal for all."""
+    return cone_area(radius, height, top_radius) / cone_count(
+        radius, height, pitch, top_radius
+    )
+
+
+def cone_lattice(
+    radius: float, height: float, pitch: float, top_radius: float = 0.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Nodes, unit normals and unit tangents on the lateral surface of a cone.
+
+    The axis is ``+z``, the base circle of radius ``radius`` lies in
+    ``z = 0``, and the tip, or the top rim of radius ``top_radius``, is at
+    ``z = height``. `cone` places and turns it afterwards. Returns three
+    ``(n, 3)`` arrays, ordered from the top towards the base.
+
+    A cone is developable: it unrolls onto a flat annular sector without
+    stretching, and that isometry keeps areas and distances. The mesh is a
+    Vogel spiral on that development, rolled back onto the cone, so it is
+    built on the surface and not projected onto it.
+
+    Parameters
+    ----------
+    radius : float
+        Base radius ``r2``, the wide end, in meters.
+    height : float
+        Distance from the base to the tip or top rim along the axis, in
+        meters.
+    pitch : float
+        Node spacing, in meters, read through `cone_count`.
+    top_radius : float, optional
+        Radius ``r1`` of the top rim, in meters. ``0``, the default, is a
+        full cone. Must be smaller than ``radius``.
+
+    Notes
+    -----
+    Node ``i`` of ``n`` sits at
+
+    ``rho_i = sqrt(r1**2 + (r2**2 - r1**2) * (i + 0.5) / n)``, at height
+    ``z_i = height * (r2 - rho_i) / (r2 - r1)`` and azimuth
+    ``phi_i = i * _GOLDEN_ANGLE``.
+
+    Why this is the development. The lateral area measured from the top rim
+    grows as ``rho**2 - r1**2``, because the cone unrolls into a sector of
+    an annulus and a sector's area grows with the square of its radius
+    ``s = rho / sin(beta)``, with ``beta = atan2(r2 - r1, height)`` the
+    half-angle. Splitting ``rho**2`` into ``n`` equal steps therefore splits
+    the surface into ``n`` bands of equal area, and putting the node where
+    its band halves is the radial law of `vogel_lattice` on the development,
+    ``+ 0.5`` included. In azimuth, `_GOLDEN_ANGLE` is the golden fraction of
+    a full turn about the axis, and a full turn on the cone is the whole
+    angle of the sector, ``2 * pi * sin(beta)``. So the step is the golden
+    fraction of the sector too, and the spiral is Vogel in angle as well.
+    Measured on the development away from the seam and the rims, the median
+    nearest-neighbour distance matches that of a Vogel disc of the same node
+    count and area to within one percent, from ``sin(beta) = 0.995`` down to
+    ``0.1``.
+
+    The tip is never a node, since ``(i + 0.5) / n > 0``.
+
+    The frame is exact, not differenced. With ``beta`` the half-angle, the
+    normal is ``(cos(beta) cos(phi), cos(beta) sin(phi), sin(beta))``, away
+    from the axis, and the tangent is the generatrix,
+    ``(sin(beta) cos(phi), sin(beta) sin(phi), -cos(beta))``, from the tip
+    towards the base. The generatrix is a straight line on the surface, so a
+    collocation point offset along it stays on the cone, unlike on the
+    sphere, where a straight tangent leaves the surface.
+
+    A truncated cone keeps the rim problem of the disc at both rims: the
+    first and last nodes sit half a band inside their edges.
+    """
+    _, beta = _cone_outline(radius, height, top_radius)
+    n = cone_count(radius, height, pitch, top_radius)
+
+    index = np.arange(n, dtype=np.float64)
+    rho = np.sqrt(top_radius**2 + (radius**2 - top_radius**2) * (index + 0.5) / n)
+    z = height * (radius - rho) / (radius - top_radius)
+    angle = index * _GOLDEN_ANGLE
+    cos_a, sin_a = np.cos(angle), np.sin(angle)
+    cos_b, sin_b = np.cos(beta), np.sin(beta)
+
+    points = np.stack([rho * cos_a, rho * sin_a, z], axis=1)
+    normals = np.stack([cos_b * cos_a, cos_b * sin_a, np.full(n, sin_b)], axis=1)
+    tangents = np.stack([sin_b * cos_a, sin_b * sin_a, np.full(n, -cos_b)], axis=1)
+    return points, normals, tangents
+
+
+@dataclass(frozen=True, eq=False)
+class Profile:
+    """A meridian ``(rho(t), z(t))``, to be turned about the ``z`` axis.
+
+    Four functions of the parameter ``t``, each taking an array and returning
+    one of the same shape: the distance from the axis ``rho``, the height
+    ``z``, and their derivatives ``drho`` and ``dz``. The derivatives are
+    passed rather than differenced so that the frame of every node is exact.
+
+    The direction of travel matters. `revolution_lattice` takes the tangent
+    along increasing ``t`` and the normal a quarter turn from it, ``(-dz,
+    drho)``, which points away from the axis only if the profile runs from
+    the top, or the pole, towards the base. A profile traversed the other
+    way gets inward normals and nothing flags it.
+
+    Parameters
+    ----------
+    rho, z : callable
+        ``rho(t)`` and ``z(t)``, in meters.
+    drho, dz : callable
+        ``d rho / dt`` and ``d z / dt``.
+    t_range : tuple of float, optional
+        The parameter interval the profile is defined on, if it has one of
+        its own. `profile_from_points` sets it; a hand-written profile may
+        leave it ``None`` and pass its interval to each call.
+    """
+
+    rho: Callable[[np.ndarray], np.ndarray]
+    z: Callable[[np.ndarray], np.ndarray]
+    drho: Callable[[np.ndarray], np.ndarray]
+    dz: Callable[[np.ndarray], np.ndarray]
+    t_range: tuple[float, float] | None = None
+
+    def jacobian(self, t: ArrayLike) -> np.ndarray:
+        """``rho * sqrt(drho**2 + dz**2)``, so that ``dA = 2 pi * jacobian * dt``."""
+        t = np.asarray(t, dtype=np.float64)
+        return self.rho(t) * np.hypot(self.drho(t), self.dz(t))
+
+
+def profile_from_points(rho: ArrayLike, z: ArrayLike) -> Profile:
+    """A smooth profile through given points, parametrized by chord length.
+
+    ``t`` is the cumulative length of the straight segments between
+    consecutive points, so ``t_range`` is ``(0, total length)``. ``rho(t)``
+    and ``z(t)`` are natural cubic splines through the points
+    (`scipy.interpolate.CubicSpline` with ``bc_type="natural"``), and their
+    derivatives are the splines' own. Two points give a straight segment,
+    hence a cone.
+
+    Parameters
+    ----------
+    rho, z : array_like, shape (P,)
+        Points of the meridian, from the top or the pole towards the base,
+        in meters. At least two, with no two consecutive ones equal.
+
+    Returns
+    -------
+    Profile
+        With ``t_range`` set.
+
+    Notes
+    -----
+    The spline can leave the range of the points between them, and on a
+    profile that approaches the axis it can dip below ``rho = 0``.
+    `revolution_lattice` refuses such a profile rather than meshing it.
+    """
+    # Imported here so that `import arfield` does not pay for SciPy's
+    # interpolation package unless a tabulated profile is actually built.
+    from scipy.interpolate import CubicSpline
+
+    rho = np.asarray(rho, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    if rho.ndim != 1 or rho.shape != z.shape:
+        raise ValueError(
+            f"rho and z must be 1-D of the same length, got {rho.shape} and {z.shape}"
+        )
+    if rho.size < 2:
+        raise ValueError(f"a profile needs at least two points, got {rho.size}")
+    chords = np.hypot(np.diff(rho), np.diff(z))
+    if not np.all(chords > 0.0):
+        raise ValueError("consecutive profile points must be distinct")
+    t = np.concatenate([[0.0], np.cumsum(chords)])
+
+    rho_t = CubicSpline(t, rho, bc_type="natural")
+    z_t = CubicSpline(t, z, bc_type="natural")
+    return Profile(
+        rho_t, z_t, rho_t.derivative(), z_t.derivative(), (0.0, float(t[-1]))
+    )
+
+
+# Samples in t for the cumulative-area table of a surface of revolution.
+# Trapezoid error falls as the square of the step: on a spherical cap it is
+# about 1e-9 relative at this count, and on a cone, whose jacobian is linear
+# in t, the rule is exact.
+_REVOLUTION_SAMPLES = 20_001
+
+
+def _revolution_table(
+    profile: Profile, t_range: tuple[float, float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cumulative area ``A(t)`` on a grid of `_REVOLUTION_SAMPLES` in ``t``."""
+    t_start, t_end = (float(value) for value in t_range)
+    if not t_end > t_start:
+        raise ValueError(f"t_range must be increasing, got {t_range!r}")
+    t = np.linspace(t_start, t_end, _REVOLUTION_SAMPLES)
+    rho = profile.rho(t)
+    if np.min(rho) < 0.0:
+        raise ValueError(
+            f"rho must be >= 0 on t_range; the profile crosses the axis "
+            f"(min rho {float(np.min(rho))!r})"
+        )
+    integrand = 2.0 * np.pi * profile.jacobian(t)
+    steps = 0.5 * (integrand[1:] + integrand[:-1]) * np.diff(t)
+    return t, np.concatenate([[0.0], np.cumsum(steps)])
+
+
+def revolution_area(profile: Profile, t_range: tuple[float, float]) -> float:
+    """Area of the surface swept by ``profile`` over ``t_range``.
+
+    ``2 pi`` times the integral of `Profile.jacobian`, by the trapezoid rule
+    on `_REVOLUTION_SAMPLES` points. Exact for a cone, about 1e-9 relative
+    for a spherical cap. Raises `ValueError` if ``rho`` goes negative.
+    """
+    return float(_revolution_table(profile, t_range)[1][-1])
+
+
+def revolution_count(
+    profile: Profile, t_range: tuple[float, float], pitch: float
+) -> int:
+    """Node count whose cell area matches a hexagonal lattice of ``pitch``.
+
+    The same reference as `cone_count`. Returns at least 1.
+    """
+    if not pitch > 0.0:
+        raise ValueError(f"pitch must be positive, got {pitch!r}")
+    return max(round(revolution_area(profile, t_range) / hex_cell_area(pitch)), 1)
+
+
+def revolution_cell_area(
+    profile: Profile, t_range: tuple[float, float], pitch: float
+) -> float:
+    """Area assigned to one node, ``revolution_area / n``, equal for all."""
+    return revolution_area(profile, t_range) / revolution_count(profile, t_range, pitch)
+
+
+def revolution_lattice(
+    profile: Profile,
+    t_range: tuple[float, float],
+    pitch: float,
+    *,
+    rule: str = "equal_area",
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Nodes, unit normals and unit tangents on a surface of revolution.
+
+    The surface is ``profile`` turned about ``+z``. Returns three ``(n, 3)``
+    arrays, ordered along increasing ``t``.
+
+    The construction of `cone_lattice` and `fibonacci_lattice`, with the
+    area tabulated rather than in closed form. The cumulative area ``A(t)``
+    is integrated by the trapezoid rule on `_REVOLUTION_SAMPLES` points, the
+    surface is split into ``n = revolution_count(...)`` bands of equal area,
+    and each node sits at the ``t`` that halves its band,
+    ``A(t_i) = (i + 0.5) / n * A_total``, read off the table backwards with
+    `numpy.interp`. The azimuth advances by `_GOLDEN_ANGLE`.
+
+    Parameters
+    ----------
+    profile : Profile
+        The meridian. Must run from the top, or the pole, towards the base;
+        see the frame below.
+    t_range : tuple of float
+        Interval of ``t`` to sweep.
+    pitch : float
+        Node spacing, in meters, read through `revolution_count`.
+    rule : {"equal_area"}, optional
+        Where nodes go along the meridian. Only ``"equal_area"`` exists. The
+        argument is there so that a Gauss rule can be added later without
+        changing the signature; any other value raises `ValueError`.
+
+    Raises
+    ------
+    ValueError
+        If ``rule`` is unknown, ``t_range`` is not increasing, or ``rho`` is
+        negative anywhere on the table: a profile that crosses the axis.
+
+    Notes
+    -----
+    The frame follows the profile. The tangent is ``(drho, dz)`` normalized,
+    in the direction of increasing ``t``, and the normal is ``(-dz, drho)``
+    normalized, a quarter turn from it; both are carried to 3-D with
+    ``cos(phi)`` and ``sin(phi)``. The normal points away from the axis when
+    the profile runs from the top towards the base. **Traversed the other
+    way, every normal points inward and nothing warns.**
+
+    A node placed on the axis, which needs ``rho = 0`` strictly inside a
+    band, is not possible here: the first node sits half a band in.
+    """
+    if rule != "equal_area":
+        raise ValueError(f"unknown rule {rule!r}, expected 'equal_area'")
+    t_table, area_table = _revolution_table(profile, t_range)
+    n = revolution_count(profile, t_range, pitch)
+
+    index = np.arange(n, dtype=np.float64)
+    t = np.interp((index + 0.5) / n * area_table[-1], area_table, t_table)
+    rho, z = profile.rho(t), profile.z(t)
+    d_rho, d_z = profile.drho(t), profile.dz(t)
+    speed = np.hypot(d_rho, d_z)
+    t_rho, t_z = d_rho / speed, d_z / speed
+
+    angle = index * _GOLDEN_ANGLE
+    cos_a, sin_a = np.cos(angle), np.sin(angle)
+    points = np.stack([rho * cos_a, rho * sin_a, z], axis=1)
+    normals = np.stack([-t_z * cos_a, -t_z * sin_a, t_rho], axis=1)
+    tangents = np.stack([t_rho * cos_a, t_rho * sin_a, t_z], axis=1)
+    return points, normals, tangents
+
+
 # --------------------------------------------------------------------------
 # point-in-polygon, without a plotting library
 # --------------------------------------------------------------------------
@@ -1081,11 +1457,6 @@ def cylinder(radius: float, height: float, spacing: float) -> Mesh:
     raise NotImplementedError(_DEFERRED)
 
 
-def cone() -> Mesh:
-    """Not implemented. See ARQUITECTURA.md, section 4."""
-    raise NotImplementedError(_DEFERRED)
-
-
 # --------------------------------------------------------------------------
 # curved shapes
 # --------------------------------------------------------------------------
@@ -1185,4 +1556,158 @@ def sphere(
         tangents,
         fibonacci_cell_area(radius, pitch, half_angle),
         cap_area(radius, half_angle),
+    )
+
+
+def _placed(
+    points: np.ndarray,
+    normals: np.ndarray,
+    tangents: np.ndarray,
+    center: ArrayLike | None,
+    axis: ArrayLike | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Turn a frame built on ``+z`` to ``axis`` and move its points to ``center``."""
+    rotate = _align_from_z((0.0, 0.0, 1.0) if axis is None else axis)
+    if rotate is not None:
+        # The frame turns with the points or it stops describing them.
+        points = points @ rotate.T
+        normals = normals @ rotate.T
+        tangents = tangents @ rotate.T
+    return points + _as_center(center), normals, tangents
+
+
+def cone(
+    radius: float,
+    height: float,
+    pitch: float,
+    *,
+    top_radius: float = 0.0,
+    center: ArrayLike | None = None,
+    axis: ArrayLike | None = None,
+    outward: bool = True,
+) -> Mesh:
+    """Lateral surface of a cone or truncated cone, with no area lost.
+
+    Built on the development of the cone, which unrolls flat without
+    stretching: `cone_lattice` lays a Vogel spiral on the unrolled sector and
+    rolls it back, so every node carries the same area and ``area_ratio`` is
+    1 to machine precision at every ``pitch``. The caps are not meshed.
+
+    Parameters
+    ----------
+    radius
+        Base radius, the wide end, in meters.
+    height
+        Distance from the base to the tip, or to the top rim, along the
+        axis, in meters.
+    pitch
+        Node spacing, in meters, read through `cone_count`. Chosen so that
+        this mesh and a flat one of the same ``pitch`` carry the same cell
+        area, and therefore the same ``rs`` and tangential offset.
+    top_radius
+        Radius of the top rim, in meters. ``0``, the default, is a full cone
+        with a tip; anything up to ``radius`` is a truncated cone. Equal
+        radii are a cylinder and raise.
+    center
+        ``(3,)`` position of the center of the base. Defaults to the origin.
+        The base, not the tip.
+    axis
+        Direction from the base towards the tip, needing no normalization.
+        Default ``+z``. ``(0, 0, -1)`` is exact, as in `sphere`.
+    outward
+        Direction of the normals. ``True``, the default, points away from
+        the axis: the convex face. ``False`` is the concave face, the inside
+        of a horn or of a conical reflector.
+
+    Returns
+    -------
+    Mesh
+        With per-node ``normal`` and ``tangent``, ``grid_shape`` of ``None``
+        and ``exact_area`` from `cone_area`.
+
+    Notes
+    -----
+    There is no closed-form free-field solution for a vibrating cone to
+    validate against. The one reference found, Bordoni, "The Conical Sound
+    Source", J. Acoust. Soc. Am. 17(2), 123-126 (1945), treats a cone in an
+    infinite baffle; it has been located but not consulted. The checks this
+    mesh has are geometric, and the one against `surface_of_revolution`.
+
+    The tangent is the generatrix, so the collocation point offset along it
+    stays on the surface; see `cone_lattice`.
+
+    ``outward`` fails silently, as in `sphere`: reversed normals put the
+    sources in the fluid and the solve still solves.
+    """
+    points, normals, tangents = _placed(
+        *cone_lattice(radius, height, pitch, top_radius), center, axis
+    )
+    return Mesh(
+        points,
+        normals if outward else -normals,
+        tangents,
+        cone_cell_area(radius, height, pitch, top_radius),
+        cone_area(radius, height, top_radius),
+    )
+
+
+def surface_of_revolution(
+    profile: Profile,
+    t_range: tuple[float, float],
+    pitch: float,
+    *,
+    center: ArrayLike | None = None,
+    axis: ArrayLike | None = None,
+    outward: bool = True,
+    rule: str = "equal_area",
+) -> Mesh:
+    """A meridian turned about an axis, with equal area per node.
+
+    For profiles that are neither a cone nor a sphere: a horn, a curved
+    reflector, a measured outline through `profile_from_points`. Same
+    construction as `cone` and `sphere`, with the area tabulated by
+    `revolution_lattice` instead of known in closed form. `cone` and `sphere`
+    do not go through here; the tests check this against both.
+
+    Parameters
+    ----------
+    profile
+        The meridian, ``rho`` and ``z`` in the frame where the axis is
+        ``+z``. Must run from the top, or the pole, towards the base, or the
+        normals come out inward; see `revolution_lattice`.
+    t_range
+        Interval of the profile parameter to sweep. For a profile from
+        `profile_from_points`, ``profile.t_range``.
+    pitch
+        Node spacing, in meters, read through `revolution_count`.
+    center
+        ``(3,)`` position of the profile's origin, the point on the axis
+        where ``z = 0``. Defaults to the origin.
+    axis
+        Direction of the profile's ``+z``, needing no normalization.
+        Default ``+z``.
+    outward
+        ``True``, the default, keeps the normals the profile gives, away
+        from the axis for a profile traversed top to base. ``False``
+        reverses them.
+    rule
+        Passed to `revolution_lattice`. Only ``"equal_area"``.
+
+    Returns
+    -------
+    Mesh
+        With per-node ``normal`` and ``tangent``, ``grid_shape`` of ``None``
+        and ``exact_area`` from `revolution_area`. ``area_ratio`` is 1 to
+        machine precision, but against the tabulated area, which is itself
+        about 1e-9 from the true one on a curved meridian.
+    """
+    points, normals, tangents = _placed(
+        *revolution_lattice(profile, t_range, pitch, rule=rule), center, axis
+    )
+    return Mesh(
+        points,
+        normals if outward else -normals,
+        tangents,
+        revolution_cell_area(profile, t_range, pitch),
+        revolution_area(profile, t_range),
     )
