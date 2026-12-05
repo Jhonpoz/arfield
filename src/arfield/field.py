@@ -89,10 +89,13 @@ class Field:
     target for pressure, velocity and the velocity gradient together.
 
     The inputs are stored, not copied, and read once: every table descends
-    from a single cached separation, built on first use. Mutating ``targets``
-    or ``sources`` before the first table takes effect; mutating them after
-    it has none, and cannot leave a mixed state. What it does leave is the
-    ``targets`` and ``sources`` attributes out of step with the tables, with
+    from a single cached separation, built on first use. ``targets``,
+    ``sources``, ``kf`` and ``medium`` are read-only properties, so none can
+    be rebound after construction and leave the tables describing the old
+    value. The arrays themselves are not frozen, though. Mutating
+    ``targets`` or ``sources`` in place before the first table takes
+    effect; mutating them after it has none, and cannot leave a mixed state.
+    What it does leave is the arrays out of step with the tables, with
     nothing to signal it. Pass arrays you are done with, or
     `Source.positions`, which ADR 0003 already froze.
 
@@ -116,10 +119,30 @@ class Field:
         kf: float,
         medium: Medium | None = None,
     ):
-        self.targets = targets
-        self.sources = sources
-        self.kf = kf
-        self.medium = medium
+        self._targets = targets
+        self._sources = sources
+        self._kf = kf
+        self._medium = medium
+
+    @property
+    def targets(self) -> np.ndarray:
+        """Points where the field is evaluated, ``(M, 3)``. Read-only."""
+        return self._targets
+
+    @property
+    def sources(self) -> np.ndarray:
+        """Point-source positions, ``(N, 3)``. Read-only."""
+        return self._sources
+
+    @property
+    def kf(self) -> float:
+        """Wavenumber every table was built at, in rad/m. Read-only."""
+        return self._kf
+
+    @property
+    def medium(self) -> Medium | None:
+        """Fluid used by `velocity` and `velocity_gradient`. Read-only."""
+        return self._medium
 
     @cached_property
     def _separation(self):
