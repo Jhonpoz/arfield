@@ -58,6 +58,13 @@ package's idea of a surface::
     from arfield import mesh
     disc = mesh.vogel_circle(radius, pitch)
 
+``Radiator`` binds steps two to four in one call, for the script that wants
+a field and not the matrix behind it. It runs the same sequence, and every
+piece stays exported for the script that does want the matrix::
+
+    rad = Radiator(disc, v0, kf, medium)
+    p = rad.field(targets).pressure(rad.strengths)
+
 Scope. One homogeneous, lossless fluid, and surfaces that do not see each
 other: there is no coupled block assembly, no reflector, and no layered or
 heterogeneous medium. A boundary condition is imposed, not negotiated
@@ -73,6 +80,7 @@ from .field import Field, pressure, velocity, velocity_gradient
 from .influence import compute_euler_gradn_green_TS
 from .medium import Medium
 from .particle import Particle
+from .radiator import Radiator
 from .solver import baffled_strength, solve_strength
 from .source import Source
 
@@ -80,6 +88,7 @@ __all__ = [
     "Field",
     "Medium",
     "Particle",
+    "Radiator",
     "Source",
     "baffled_strength",
     "compute_euler_gradn_green_TS",
