@@ -2,7 +2,7 @@
 
 Same transducer as ``test_piston_axis``: the flat circular piston of Fig.
 1.35 in Placko and Kundu (2007), 5 mm^2 at 1 MHz in water, ``ka = 5.28``.
-The pressure is sampled on a half circle in the far field and normalised by
+The pressure is sampled on a half circle in the far field and normalized by
 its maximum, and the pattern is compared with the closed form for a piston
 in a rigid baffle,
 
@@ -104,9 +104,9 @@ def directivity_baffled_piston(theta: np.ndarray, ka: float) -> np.ndarray:
 
 
 def pattern_metrics(d_num: np.ndarray, d_ref: np.ndarray, theta: np.ndarray) -> dict:
-    """Errors of a normalised pattern, whole and by lobe.
+    """Errors of a normalized pattern, whole and by lobe.
 
-    Both patterns are already normalised to one at their peak, so the
+    Both patterns are already normalized to one at their peak, so the
     differences are absolute. ``main`` is the lobe inside the first null and
     ``side`` everything beyond it; the two fail for different reasons, an
     aperture that is not the disc it should be and cell weights that are not
@@ -162,7 +162,7 @@ def patterns(density: int, alpha: float = ALPHA) -> dict:
 
     field = arf.Field(targets, layer.positions, KF)
 
-    def normalised(strengths):
+    def normalized(strengths):
         p = np.abs(field.pressure(strengths))
         return p / p.max()
 
@@ -171,8 +171,8 @@ def patterns(density: int, alpha: float = ALPHA) -> dict:
         "cond": float(np.linalg.cond(matrix)),
         "theta": theta,
         "d_ref": directivity_baffled_piston(theta, KA),
-        "d_rayleigh": normalised(a_rayleigh),
-        "d_solved": normalised(a_solved),
+        "d_rayleigh": normalized(a_rayleigh),
+        "d_solved": normalized(a_solved),
     }
 
 

@@ -22,7 +22,7 @@ belong to. Once `mesh` returned a `Mesh` carrying `points`, `normal` and
 one stage earlier.
 
 **The one-point quadrature needed a tangent as well.** Imposing the boundary
-condition at a cell centre imposes the peak of the normal velocity the cell's
+condition at a cell center imposes the peak of the normal velocity the cell's
 own source produces, not its average over the cell; the assembled system then
 asks each source for too little strength, which is the 34 per cent deficit of
 Milestone 1. The correction evaluates instead at a point displaced tangentially
@@ -50,7 +50,7 @@ reversed:
     xz      (0, 1, 0)    (0, 1, 0)    1
 
 `xz` is the fixed point of the reversal: its normal is the middle axis and maps
-to itself, so the recipe hands back the normal labelled as a tangent. That plane
+to itself, so the recipe hands back the normal labeled as a tangent. That plane
 is the observation plane of Milestone 1, so this is not a corner case here.
 
 The information needed to avoid all of it already existed at construction.

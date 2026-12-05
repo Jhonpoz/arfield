@@ -124,7 +124,7 @@ def error_metrics(p_num: np.ndarray, p_ref: np.ndarray) -> dict[str, float]:
     """Relative errors of magnitude between two fields on the same points.
 
     Magnitudes only: a global phase is a shift of the time origin and is not
-    observable. Every entry is normalised by the reference, so none depends
+    observable. Every entry is normalized by the reference, so none depends
     on how many points the line was sampled with.
 
     ``L_inf`` is the worst point, ``L_2`` the whole curve, ``AE`` the mean

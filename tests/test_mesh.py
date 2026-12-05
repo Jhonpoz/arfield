@@ -124,7 +124,7 @@ def test_invalid_lattice_raises():
 
 
 def test_two_component_center_raises():
-    """A centre with a missing component is refused, never promoted."""
+    """A center with a missing component is refused, never promoted."""
     with pytest.raises(ValueError, match=r"shape \(3,\)"):
         mesh.circle(1.0, 0.1, center=[0.0, 0.0])
 
@@ -178,10 +178,10 @@ def test_circle_points_are_inside():
     [(1.0, 1.0, 0.1, 0.1), (2.0, 0.5, 0.05, 0.05), (1.0, 1.0, 0.1, 0.25)],
 )
 def test_rectangle_spans_requested_size(width, height, du, dv):
-    """The rectangle delivered is the rectangle requested, and it is centred.
+    """The rectangle delivered is the rectangle requested, and it is centered.
 
     The failure this catches is losing one edge row to an undefined
-    boundary rule, which shifts the mesh half a cell off centre.
+    boundary rule, which shifts the mesh half a cell off center.
     """
     points = mesh.rectangle(width, height, du, dv).points
     columns = np.unique(points[:, 0].round(9))

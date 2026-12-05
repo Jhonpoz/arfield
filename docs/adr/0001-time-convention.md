@@ -82,7 +82,7 @@ so the Green's function above is that Hankel function up to a constant:
     G(R) = (i*k / (4*pi)) * h_0^(1)(k*R)
 
 The second kind does not appear anywhere in this project: there are no sources at
-infinity radiating inward. Incident fields expanded about a particle centre use
+infinity radiating inward. Incident fields expanded about a particle center use
 spherical Bessel functions j_n, which are finite at the origin; scattered fields
 use h_n^(1).
 
