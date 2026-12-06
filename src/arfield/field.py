@@ -9,8 +9,7 @@ nothing there depends on this.
 Targets are an arbitrary cloud of points ``(M, 3)``, never a grid. A flat
 list has no axis order to get wrong, so the reshape between a grid and a
 list lives in the script that plots, in one line each way, and never in
-here. Gor'kov, array design and the spherical-harmonic bridge all hang off
-this step.
+here. Gor'kov, array design and force models all hang off this step.
 
 `Field` is the way in. It holds the tables that depend on the geometry and
 ``kf`` but not on ``A``, so a second quantity over the same targets costs
