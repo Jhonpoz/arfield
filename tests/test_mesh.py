@@ -141,12 +141,12 @@ def test_zero_spacing_raises_on_its_own():
 
 
 def test_deferred_surfaces_raise():
-    """`cylinder` is still a stub; `sphere` stopped being one and has its
-    own section below."""
+    """`cylinder` is still a stub; `sphere` and `cone` stopped being ones.
+
+    `sphere` has its own section below; `cone` and the general surface of
+    revolution are tested in test_mesh_revolution.py."""
     with pytest.raises(NotImplementedError):
         mesh.cylinder(1.0, 1.0, 1.0)
-    with pytest.raises(NotImplementedError):
-        mesh.cone()
 
 
 # --------------------------------------------------------------------------
