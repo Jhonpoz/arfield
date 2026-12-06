@@ -1,4 +1,4 @@
-"""Acoustic field modeling by the Distributed Point Source Method.
+"""Acoustic fields by the equivalent source method, in its DPSM formulation.
 
 DPSM replaces a radiating surface by a layer of point sources sitting a
 short distance behind it. Their strengths are unknown: imposing the

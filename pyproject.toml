@@ -15,9 +15,9 @@ requires-python = ">=3.12"
 license = "LicenseRef-Pending"
 authors = [{ name = "Jhon F. Pazos Ospina" }]
 keywords = ["DPSM", "acoustic levitation", "acoustic radiation force", "ultrasonics"]
-# SciPy is not imported under src/ yet. It stays a dependency because the
-# GLMT milestone needs scipy.special (spherical Bessel and Hankel functions,
-# spherical harmonics), and the validation benchmarks already use it.
+# SciPy is a dependency because the benchmarks under validation/ use it
+# (scipy.special). Under src/, only mesh.profile_from_points imports it,
+# lazily, for scipy.interpolate.
 dependencies = ["numpy>=2.0", "scipy>=1.14"]
 
 [project.optional-dependencies]
