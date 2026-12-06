@@ -97,7 +97,7 @@ def test_area_ratio_is_one_for_cones_and_a_tabulated_profile():
     meshes = [
         cone(R2, H, PITCH),
         cone(R2, H, PITCH, top_radius=R1),
-        surface_of_revolution(horn, horn.t_range, PITCH),
+        surface_of_revolution(horn, PITCH),
     ]
     for m in meshes:
         assert m.area_ratio == pytest.approx(1.0, abs=1e-14)
@@ -276,7 +276,7 @@ def test_a_straight_profile_reproduces_the_cone(r1):
     assert revolution_area(profile, t_range) == pytest.approx(
         cone_area(R2, H, top_radius=r1), rel=1e-13
     )
-    general = surface_of_revolution(profile, t_range, PITCH)
+    general = surface_of_revolution(profile, PITCH, t_range=t_range)
     closed = cone(R2, H, PITCH, top_radius=r1)
     assert len(general) == len(closed)
     assert np.abs(general.points - closed.points).max() < 1e-6 * PITCH
@@ -296,7 +296,7 @@ def test_a_circular_profile_reproduces_the_spherical_cap(half_angle):
     profile, t_range = cap_profile(radius, half_angle)
     area = revolution_area(profile, t_range)
     assert area == pytest.approx(mesh.cap_area(radius, half_angle), rel=2e-9)
-    general = surface_of_revolution(profile, t_range, PITCH)
+    general = surface_of_revolution(profile, PITCH, t_range=t_range)
     closed = sphere(radius, PITCH, half_angle)
     assert len(general) == len(closed)
     assert np.abs(general.points - closed.points).max() < 1e-6 * PITCH
@@ -319,7 +319,7 @@ def test_profile_from_points_measures_its_own_length():
 @pytest.mark.parametrize("r1", [0.0, R1], ids=["full", "truncated"])
 def test_two_points_on_a_straight_segment_give_the_cone(r1):
     profile = profile_from_points([r1, R2], [H, 0.0])
-    general = surface_of_revolution(profile, profile.t_range, PITCH)
+    general = surface_of_revolution(profile, PITCH)
     closed = cone(R2, H, PITCH, top_radius=r1)
     assert len(general) == len(closed)
     assert np.abs(general.points - closed.points).max() < 1e-6 * PITCH
@@ -334,17 +334,50 @@ def test_two_points_on_a_straight_segment_give_the_cone(r1):
 def test_a_profile_that_crosses_the_axis_raises():
     crossing = profile_from_points([2e-3, -1e-3, 5e-3], [6e-3, 3e-3, 0.0])
     with pytest.raises(ValueError, match="rho"):
-        surface_of_revolution(crossing, crossing.t_range, PITCH)
+        surface_of_revolution(crossing, PITCH)
 
 
 def test_only_the_equal_area_rule_is_accepted():
     profile, t_range = straight_profile()
     with pytest.raises(ValueError, match="rule"):
-        surface_of_revolution(profile, t_range, PITCH, rule="gauss")
+        surface_of_revolution(profile, PITCH, t_range=t_range, rule="gauss")
     with pytest.raises(ValueError, match="rule"):
-        mesh.revolution_lattice(profile, t_range, PITCH, rule="gauss")
+        mesh.revolution_lattice(profile, PITCH, t_range=t_range, rule="gauss")
 
 
 def test_revolution_count_uses_the_hexagonal_reference():
     profile, t_range = straight_profile()
-    assert revolution_count(profile, t_range, PITCH) == cone_count(R2, H, PITCH)
+    n = revolution_count(profile, PITCH, t_range=t_range)
+    assert n == cone_count(R2, H, PITCH)
+
+
+# --------------------------------------------------------------------------
+# where t_range comes from
+# --------------------------------------------------------------------------
+
+
+def test_without_t_range_the_profile_own_interval_is_swept():
+    profile = profile_from_points([0.0, R2], [H, 0.0])
+    implicit = surface_of_revolution(profile, PITCH)
+    explicit = surface_of_revolution(profile, PITCH, t_range=profile.t_range)
+    assert np.array_equal(implicit.points, explicit.points)
+    assert implicit.exact_area == explicit.exact_area
+
+
+def test_an_explicit_t_range_wins_and_meshes_part_of_the_profile():
+    """Half the slant from the tip is a cone of half the size: a quarter area."""
+    profile = profile_from_points([0.0, R2], [H, 0.0])
+    _, slant = profile.t_range
+    part = surface_of_revolution(profile, PITCH, t_range=(0.0, slant / 2))
+    assert part.exact_area == pytest.approx(cone_area(R2, H) / 4, rel=1e-13)
+    assert part.area_ratio == pytest.approx(1.0, abs=1e-14)
+    assert np.hypot(part.points[:, 0], part.points[:, 1]).max() < R2 / 2
+
+
+def test_without_t_range_anywhere_it_raises():
+    profile, _ = straight_profile()
+    assert profile.t_range is None
+    with pytest.raises(ValueError, match="t_range"):
+        surface_of_revolution(profile, PITCH)
+    with pytest.raises(ValueError, match="t_range"):
+        revolution_area(profile)

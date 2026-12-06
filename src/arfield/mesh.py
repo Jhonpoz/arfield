@@ -927,8 +927,11 @@ class Profile:
         ``d rho / dt`` and ``d z / dt``.
     t_range : tuple of float, optional
         The parameter interval the profile is defined on, if it has one of
-        its own. `profile_from_points` sets it; a hand-written profile may
-        leave it ``None`` and pass its interval to each call.
+        its own. `profile_from_points` sets it. The ``revolution_*``
+        functions and `surface_of_revolution` sweep it when they are not
+        given a ``t_range`` of their own; one passed to them wins, which is
+        how a part of the profile is meshed. A hand-written profile may
+        leave it ``None`` and pass the interval to each call.
     """
 
     rho: Callable[[np.ndarray], np.ndarray]
@@ -1001,11 +1004,30 @@ def profile_from_points(rho: ArrayLike, z: ArrayLike) -> Profile:
 _REVOLUTION_SAMPLES = 20_001
 
 
+def _t_range_of(
+    profile: Profile, t_range: tuple[float, float] | None
+) -> tuple[float, float]:
+    """The interval to sweep: the one passed, else the profile's own.
+
+    One place decides, so that the area, the count and the nodes of one
+    mesh can never be taken over two different intervals.
+    """
+    if t_range is None:
+        t_range = profile.t_range
+    if t_range is None:
+        raise ValueError(
+            "no t_range: pass one, or build the profile with one, "
+            "as profile_from_points does"
+        )
+    t_start, t_end = (float(value) for value in t_range)
+    return t_start, t_end
+
+
 def _revolution_table(
-    profile: Profile, t_range: tuple[float, float]
+    profile: Profile, t_range: tuple[float, float] | None
 ) -> tuple[np.ndarray, np.ndarray]:
     """Cumulative area ``A(t)`` on a grid of `_REVOLUTION_SAMPLES` in ``t``."""
-    t_start, t_end = (float(value) for value in t_range)
+    t_start, t_end = _t_range_of(profile, t_range)
     if not t_end > t_start:
         raise ValueError(f"t_range must be increasing, got {t_range!r}")
     t = np.linspace(t_start, t_end, _REVOLUTION_SAMPLES)
@@ -1020,22 +1042,26 @@ def _revolution_table(
     return t, np.concatenate([[0.0], np.cumsum(steps)])
 
 
-def revolution_area(profile: Profile, t_range: tuple[float, float]) -> float:
+def revolution_area(
+    profile: Profile, t_range: tuple[float, float] | None = None
+) -> float:
     """Area of the surface swept by ``profile`` over ``t_range``.
 
     ``2 pi`` times the integral of `Profile.jacobian`, by the trapezoid rule
     on `_REVOLUTION_SAMPLES` points. Exact for a cone, about 1e-9 relative
-    for a spherical cap. Raises `ValueError` if ``rho`` goes negative.
+    for a spherical cap. ``t_range`` defaults to ``profile.t_range``; with
+    neither, or with ``rho`` negative anywhere, raises `ValueError`.
     """
     return float(_revolution_table(profile, t_range)[1][-1])
 
 
 def revolution_count(
-    profile: Profile, t_range: tuple[float, float], pitch: float
+    profile: Profile, pitch: float, *, t_range: tuple[float, float] | None = None
 ) -> int:
     """Node count whose cell area matches a hexagonal lattice of ``pitch``.
 
-    The same reference as `cone_count`. Returns at least 1.
+    The same reference as `cone_count`. Returns at least 1. ``t_range``
+    defaults to ``profile.t_range``.
     """
     if not pitch > 0.0:
         raise ValueError(f"pitch must be positive, got {pitch!r}")
@@ -1043,17 +1069,19 @@ def revolution_count(
 
 
 def revolution_cell_area(
-    profile: Profile, t_range: tuple[float, float], pitch: float
+    profile: Profile, pitch: float, *, t_range: tuple[float, float] | None = None
 ) -> float:
     """Area assigned to one node, ``revolution_area / n``, equal for all."""
-    return revolution_area(profile, t_range) / revolution_count(profile, t_range, pitch)
+    return revolution_area(profile, t_range) / revolution_count(
+        profile, pitch, t_range=t_range
+    )
 
 
 def revolution_lattice(
     profile: Profile,
-    t_range: tuple[float, float],
     pitch: float,
     *,
+    t_range: tuple[float, float] | None = None,
     rule: str = "equal_area",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Nodes, unit normals and unit tangents on a surface of revolution.
@@ -1074,10 +1102,11 @@ def revolution_lattice(
     profile : Profile
         The meridian. Must run from the top, or the pole, towards the base;
         see the frame below.
-    t_range : tuple of float
-        Interval of ``t`` to sweep.
     pitch : float
         Node spacing, in meters, read through `revolution_count`.
+    t_range : tuple of float, optional, keyword-only
+        Interval of ``t`` to sweep. Defaults to ``profile.t_range``; pass
+        one to mesh part of the profile.
     rule : {"equal_area"}, optional
         Where nodes go along the meridian. Only ``"equal_area"`` exists. The
         argument is there so that a Gauss rule can be added later without
@@ -1086,8 +1115,9 @@ def revolution_lattice(
     Raises
     ------
     ValueError
-        If ``rule`` is unknown, ``t_range`` is not increasing, or ``rho`` is
-        negative anywhere on the table: a profile that crosses the axis.
+        If ``rule`` is unknown, there is no ``t_range`` here or on the
+        profile, ``t_range`` is not increasing, or ``rho`` is negative
+        anywhere on the table: a profile that crosses the axis.
 
     Notes
     -----
@@ -1104,7 +1134,7 @@ def revolution_lattice(
     if rule != "equal_area":
         raise ValueError(f"unknown rule {rule!r}, expected 'equal_area'")
     t_table, area_table = _revolution_table(profile, t_range)
-    n = revolution_count(profile, t_range, pitch)
+    n = revolution_count(profile, pitch, t_range=t_range)
 
     index = np.arange(n, dtype=np.float64)
     t = np.interp((index + 0.5) / n * area_table[-1], area_table, t_table)
@@ -1653,9 +1683,9 @@ def cone(
 
 def surface_of_revolution(
     profile: Profile,
-    t_range: tuple[float, float],
     pitch: float,
     *,
+    t_range: tuple[float, float] | None = None,
     center: ArrayLike | None = None,
     axis: ArrayLike | None = None,
     outward: bool = True,
@@ -1675,11 +1705,13 @@ def surface_of_revolution(
         The meridian, ``rho`` and ``z`` in the frame where the axis is
         ``+z``. Must run from the top, or the pole, towards the base, or the
         normals come out inward; see `revolution_lattice`.
-    t_range
-        Interval of the profile parameter to sweep. For a profile from
-        `profile_from_points`, ``profile.t_range``.
     pitch
         Node spacing, in meters, read through `revolution_count`.
+    t_range
+        Interval of the profile parameter to sweep. Defaults to
+        ``profile.t_range``, which `profile_from_points` sets, so the usual
+        call does not repeat it. Pass one to mesh part of the profile; it
+        wins over the profile's. With neither, raises `ValueError`.
     center
         ``(3,)`` position of the profile's origin, the point on the axis
         where ``z = 0``. Defaults to the origin.
@@ -1702,12 +1734,14 @@ def surface_of_revolution(
         about 1e-9 from the true one on a curved meridian.
     """
     points, normals, tangents = _placed(
-        *revolution_lattice(profile, t_range, pitch, rule=rule), center, axis
+        *revolution_lattice(profile, pitch, t_range=t_range, rule=rule),
+        center,
+        axis,
     )
     return Mesh(
         points,
         normals if outward else -normals,
         tangents,
-        revolution_cell_area(profile, t_range, pitch),
+        revolution_cell_area(profile, pitch, t_range=t_range),
         revolution_area(profile, t_range),
     )
