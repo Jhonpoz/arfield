@@ -62,6 +62,7 @@ Two floors are expected and asserted as plateaus, not as convergence:
 | `test_piston_axis.py` | 1 | flat piston, 5 mm², 1 MHz, water | Eq. (1.16b), Fig. 1.35 | Rayleigh identity on the source plane; solved plateau; error vs mesh table; cond vs alpha |
 | `test_piston_directivity.py` | 1 | same piston, far-field arc at 100 πa²/λ | 2 J₁(ka sinθ) / (ka sinθ) | both branches; null position; error falls with mesh; alpha comparison |
 | `test_pulsating_sphere.py` | C | sphere, a = 382 µm, 5 MHz, water, ka = 8 | radial closed form | modulus, phase, angular spread; Rayleigh at 2×; cond and fictitious resonances printed |
+| `test_gorkov_chain.py` | 5 | pulsating sphere, a = 3 mm, and the 4.95 mm piston axis; 40 kHz, air, EPS bead | closed-form p, p′, p″ of each; Eq. (1.16b) | U and F through mesh, `Radiator`, `Field` and `gorkov`; force direction; error does not grow (sphere, baffled piston, solved piston beyond 6 mm); ceiling on the near floor of the solved piston |
 
 ## Adding one
 
