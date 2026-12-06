@@ -2,6 +2,7 @@
 
 **Status**: accepted — 2026-09-05
 **Context**: Milestone 1
+**Partly superseded by**: ADR 0016 (a class may hold the strengths; see there)
 
 ## Context
 
