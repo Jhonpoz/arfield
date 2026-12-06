@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .green_kernel import gradient_green, green
+from .green_kernel import d_green_dr, gradient_green, green
 from .pairwise import separation, separation_distance
 
 __all__ = ["compute_euler_gradn_green_TS", "compute_grad_green_TSj", "compute_green_TS"]
@@ -119,9 +119,10 @@ def compute_grad_green_TSj(
 
     This function is deliberately not the building block of
     ``compute_euler_gradn_green_TS``. That one exists precisely because it
-    never materializes the ``(M, N, 3)`` array: it projects pair by pair and
-    keeps the peak at the size of the influence matrix. Rewriting it to call
-    this function and project afterwards would triple its memory and remove
+    never materializes the complex ``(M, N, 3)`` array: the gradient is
+    radial, so it projects ``dG/dr`` through the real unit vectors and keeps
+    the peak near 4.5 times the influence matrix. Rewriting it to call this
+    function and project afterwards would raise that to 7 times and remove
     its reason to exist. The two share a preamble of two lines, which is a
     second repetition, and the rule of three says to leave it alone.
 
@@ -165,6 +166,11 @@ def compute_euler_gradn_green_TS(
     because the equation being written is the boundary condition at that
     point, not a property of the source. On a flat surface every normal is
     the same and the distinction is invisible; on a curved one it is not.
+
+    The gradient of ``G`` is radial, ``dG/dr`` times the unit vector from
+    source to target, so its projection is ``dG/dr`` times ``n . e``. That
+    is how it is computed: the complex ``(M, N, 3)`` gradient is never
+    built, and the only three-component array is the real unit vectors.
 
     Euler's equation is applied here and only here in the package, which is
     what the ``euler_`` prefix marks. Downstream code multiplies by
@@ -224,7 +230,8 @@ def compute_euler_gradn_green_TS(
     Wiley (2007), chapter 1.
     """
     r_TS, e_TSj = separation(targets, sources)
-    grad_green_TSj = gradient_green(r_TS, e_TSj, kf)
-    gradn_green_TS = np.einsum("mnj,mj->mn", grad_green_TSj, normals)
+    gradn_green_TS = d_green_dr(r_TS, kf)
+    gradn_green_TS *= np.einsum("mnj,mj->mn", e_TSj, normals)
     factor = 1 / (1j * kf * c * rho)
-    return gradn_green_TS * factor
+    gradn_green_TS *= factor
+    return gradn_green_TS

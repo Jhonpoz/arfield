@@ -6,6 +6,8 @@ raising: an axis in the wrong order, and a normal taken from the wrong end
 of the pair.
 """
 
+import tracemalloc
+
 import numpy as np
 import pytest
 
@@ -391,6 +393,32 @@ def test_projecting_the_gradient_reproduces_the_euler_matrix():
 
     expected = compute_euler_gradn_green_TS(targets, normals, sources, KF, C, RHO)
     assert projected == pytest.approx(expected, rel=1e-13)
+
+
+def test_the_euler_matrix_never_builds_the_complex_gradient():
+    """The peak stays well below what the full complex gradient would cost.
+
+    The function exists so that the complex (M, N, 3) gradient is never
+    built: the gradient is radial, so its projection is dG/dr times n . e,
+    and only the real unit vectors from `separation` reach three components.
+    Building the gradient and projecting it afterwards put the peak at 7.0
+    times the returned matrix; the radial form puts it at 4.6 at this size.
+    The threshold of 5.5 sits between the two, so a rewrite that goes back
+    through `gradient_green` fails here even though every value agrees.
+    """
+    targets = cloud(200, seed=31)
+    normals = unit_rows(cloud(200, seed=32, spread=1.0))
+    sources = cloud(300, seed=33, offset=0.25)
+    compute_euler_gradn_green_TS(targets, normals, sources, KF, C, RHO)
+
+    tracemalloc.start()
+    try:
+        matrix = compute_euler_gradn_green_TS(targets, normals, sources, KF, C, RHO)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak / matrix.nbytes < 5.5
 
 
 def test_grad_green_accepts_read_only_inputs():
