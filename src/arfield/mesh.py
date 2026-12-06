@@ -1492,6 +1492,29 @@ def cylinder(radius: float, height: float, spacing: float) -> Mesh:
 # --------------------------------------------------------------------------
 
 
+def _placed(
+    points: np.ndarray,
+    normals: np.ndarray,
+    tangents: np.ndarray,
+    center: ArrayLike | None,
+    axis: ArrayLike | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Turn a frame built on ``+z`` to ``axis`` and move its points to ``center``.
+
+    Shared by `sphere`, `cone` and `surface_of_revolution`, which all build
+    on ``+z`` and place afterwards. Rotation first, about the origin, then
+    the translation, which moves the points alone: normals and tangents are
+    directions. The caller applies ``outward``.
+    """
+    rotate = _align_from_z((0.0, 0.0, 1.0) if axis is None else axis)
+    if rotate is not None:
+        # The frame turns with the points or it stops describing them.
+        points = points @ rotate.T
+        normals = normals @ rotate.T
+        tangents = tangents @ rotate.T
+    return points + _as_center(center), normals, tangents
+
+
 def sphere(
     radius: float,
     pitch: float,
@@ -1571,39 +1594,16 @@ def sphere(
     A cap keeps the rim problem the disc has: `fibonacci_lattice` gives the
     measured cell distribution.
     """
-    points, normals, tangents = fibonacci_lattice(radius, pitch, half_angle)
-
-    rotate = _align_from_z((0.0, 0.0, 1.0) if axis is None else axis)
-    if rotate is not None:
-        # The frame turns with the points or it stops describing them.
-        points = points @ rotate.T
-        normals = normals @ rotate.T
-        tangents = tangents @ rotate.T
-
+    points, normals, tangents = _placed(
+        *fibonacci_lattice(radius, pitch, half_angle), center, axis
+    )
     return Mesh(
-        points + _as_center(center),
+        points,
         normals if outward else -normals,
         tangents,
         fibonacci_cell_area(radius, pitch, half_angle),
         cap_area(radius, half_angle),
     )
-
-
-def _placed(
-    points: np.ndarray,
-    normals: np.ndarray,
-    tangents: np.ndarray,
-    center: ArrayLike | None,
-    axis: ArrayLike | None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Turn a frame built on ``+z`` to ``axis`` and move its points to ``center``."""
-    rotate = _align_from_z((0.0, 0.0, 1.0) if axis is None else axis)
-    if rotate is not None:
-        # The frame turns with the points or it stops describing them.
-        points = points @ rotate.T
-        normals = normals @ rotate.T
-        tangents = tangents @ rotate.T
-    return points + _as_center(center), normals, tangents
 
 
 def cone(
