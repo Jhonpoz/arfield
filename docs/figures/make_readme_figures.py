@@ -14,6 +14,7 @@ from pathlib import Path
 
 import matplotlib
 import numpy as np
+from matplotlib.patches import Circle, Wedge
 
 import arfield as arf
 from arfield import gorkov, mesh
@@ -37,6 +38,8 @@ CAP_HALF_ANGLE = np.deg2rad(30)
 CAP_PITCH = WAVELENGTH / 15
 
 EPS = arf.Particle(radius=1e-3, rho=13.8, c_l=900.0, c_t=700.0)
+
+MAP_STEP = 0.2e-3  # grid spacing of the xz maps
 
 CHUNK = 1000  # targets per Field, to bound the (M, N) tables
 
@@ -95,8 +98,8 @@ def cap_plane():
     bowl = mesh.sphere(CAP_RADIUS, CAP_PITCH, half_angle=CAP_HALF_ANGLE, outward=False)
     rad = arf.Radiator(bowl, 1.0, KF, AIR)
 
-    x = np.linspace(-17e-3, 17e-3, 115)
-    z = np.linspace(-12e-3, 31e-3, 145)
+    x = np.arange(-17e-3, 17e-3 + MAP_STEP / 2, MAP_STEP)
+    z = np.arange(-12e-3, 31e-3 + MAP_STEP / 2, MAP_STEP)
     X, Z = np.meshgrid(x, z, indexing="ij")
     plane = np.stack([X, np.zeros_like(X), Z], axis=-1).reshape(-1, 3)
     keep = distance_to_cap(plane) >= CAP_PITCH
@@ -119,14 +122,29 @@ def cap_plane():
 
 
 def mark_cap(ax):
-    """The cap's trace on the plane, and its center of curvature."""
-    t = np.linspace(-CAP_HALF_ANGLE, CAP_HALF_ANGLE, 100)
-    ax.plot(
-        CAP_RADIUS * np.sin(t) * 1e3,
-        CAP_RADIUS * np.cos(t) * 1e3,
-        color="0.5",
-        lw=3,
+    """The cap's trace on the plane, and its center of curvature.
+
+    The trace is a band as wide as the strip left unevaluated around the
+    cap, one cell on each side, widened by one grid step so that no masked
+    pixel shows past it. The ends are round, like the strip around the rim.
+    """
+    half_width = (CAP_PITCH + MAP_STEP) * 1e3
+    radius = CAP_RADIUS * 1e3
+    spread = np.rad2deg(CAP_HALF_ANGLE)
+    style = {"facecolor": "0.55", "edgecolor": "none", "zorder": 3}
+    ax.add_patch(
+        Wedge(
+            (0, 0),
+            radius + half_width,
+            90 - spread,
+            90 + spread,
+            width=2 * half_width,
+            **style,
+        )
     )
+    for side in (-1, 1):
+        rim = radius * np.array([side * np.sin(CAP_HALF_ANGLE), np.cos(CAP_HALF_ANGLE)])
+        ax.add_patch(Circle(rim, half_width, **style))
     ax.plot(0, 0, "+", color="white", ms=12, mew=2)
     ax.plot(0, 0, "+", color="black", ms=9, mew=1)
     ax.set_xlabel("x (mm)")
