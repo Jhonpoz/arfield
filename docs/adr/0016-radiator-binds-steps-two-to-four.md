@@ -89,7 +89,8 @@ influence matrix, solved, and kept the strengths `A` in `self.A`. Its first
 reason was that `A` already travels as an argument to `field.pressure`, so
 `self.A` would be a second copy of the same truth with nothing keeping the
 two in step. `Radiator` holds the strengths in a class all the same, so it
-partly supersedes that rejection, and the two reasons are these.
+partly supersedes that rejection. The first two paragraphs below say why
+that is sound; the third records what it changes in the dependencies.
 
 **The copy cannot fall out of step.** `strengths` is derived in
 `__post_init__` from the radiator's own inputs, which are frozen, and the
