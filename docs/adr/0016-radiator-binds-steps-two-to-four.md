@@ -4,8 +4,9 @@ Status: accepted
 Date: 2026-12-05
 
 Related: 0003 (frozen geometry), 0004 (mesh owns the frame; `piston.py`
-deleted), 0010 (naming of constructors), 0014 (`field` holds its tables in a
-class)
+deleted), 0008 (assembly lives in `influence`, as functions; supersedes its
+rejection of a class holding the strengths, see below), 0010 (naming of
+constructors), 0014 (`field` holds its tables in a class)
 
 ## Context
 
@@ -80,6 +81,41 @@ the caller does not have until a linear system is solved, and ties it to
 the inputs that produced it. Its value is the coupling it prevents, not
 the typing it saves. Per-element `v0`, the case ADR 0004 named, is also
 supported here.
+
+## Relation to ADR 0008
+
+ADR 0008 rejected a `Solver` class that held the `Source`, assembled the
+influence matrix, solved, and kept the strengths `A` in `self.A`. Its first
+reason was that `A` already travels as an argument to `field.pressure`, so
+`self.A` would be a second copy of the same truth with nothing keeping the
+two in step. `Radiator` holds the strengths in a class all the same, so it
+partly supersedes that rejection, and the two reasons are these.
+
+**The copy cannot fall out of step.** `strengths` is derived in
+`__post_init__` from the radiator's own inputs, which are frozen, and the
+array is read-only. Nothing can rebind or rewrite either side after
+construction. `Field` still holds no strengths: `field(targets)` returns a
+`Field` without them, and the caller passes `rad.strengths` to
+`pressure`. So `A` still travels as an argument at step five, as ADR 0008
+decided, and the one place that holds it is immutable.
+
+**ADR 0008's other two reasons still hold and are untouched.** Assembly
+stays in `influence`, as functions; `Radiator` calls
+`compute_euler_gradn_green_TS` like any script, and `field` reaches the
+kernel as before. (`gorkov`, which ADR 0008 also had in mind, works on the
+evaluated field since ADR 0014 and needs no kernel.) Targets stay free:
+they belong to `field`, not to the radiator.
+
+**`radiator.py` is the first module of the library that calls `solver`.**
+Until now only scripts did; `solver` was a leaf that the package
+re-exported and nothing inside used. `radiator` now depends on `mesh`,
+`source`, `influence`, `solver` and `field` together, which no other
+module does, and nothing in the package depends on `radiator` except
+`__init__.py`. The direction is unchanged where ADR 0008 fixed it:
+`solver` still imports nothing from the package, `influence` and `field`
+do not import `solver`, and no class lives in `solver.py` or
+`influence.py`. What changes is that the binding sequence, which ADR 0008
+left to scripts, now also exists as one module at the top of the graph.
 
 ## Alternatives considered
 
