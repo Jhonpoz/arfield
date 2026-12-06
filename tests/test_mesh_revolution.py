@@ -273,7 +273,7 @@ def test_the_developed_cone_spaces_its_nodes_like_a_vogel_disc():
 def test_a_straight_profile_reproduces_the_cone(r1):
     """The cone's jacobian is linear in t, so the trapezoid is exact."""
     profile, t_range = straight_profile(r1=r1)
-    assert revolution_area(profile, t_range) == pytest.approx(
+    assert revolution_area(profile, t_range=t_range) == pytest.approx(
         cone_area(R2, H, top_radius=r1), rel=1e-13
     )
     general = surface_of_revolution(profile, PITCH, t_range=t_range)
@@ -294,7 +294,7 @@ def test_a_circular_profile_reproduces_the_spherical_cap(half_angle):
     """
     radius = 10e-3
     profile, t_range = cap_profile(radius, half_angle)
-    area = revolution_area(profile, t_range)
+    area = revolution_area(profile, t_range=t_range)
     assert area == pytest.approx(mesh.cap_area(radius, half_angle), rel=2e-9)
     general = surface_of_revolution(profile, PITCH, t_range=t_range)
     closed = sphere(radius, PITCH, half_angle)
@@ -372,6 +372,18 @@ def test_an_explicit_t_range_wins_and_meshes_part_of_the_profile():
     assert part.exact_area == pytest.approx(cone_area(R2, H) / 4, rel=1e-13)
     assert part.area_ratio == pytest.approx(1.0, abs=1e-14)
     assert np.hypot(part.points[:, 0], part.points[:, 1]).max() < R2 / 2
+
+
+def test_t_range_is_keyword_only_across_the_family():
+    """One spelling for the whole family, so no call reads t_range as pitch."""
+    profile = profile_from_points([0.0, R2], [H, 0.0])
+    t_range = profile.t_range
+    with pytest.raises(TypeError):
+        revolution_area(profile, t_range)  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        revolution_count(profile, PITCH, t_range)  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        surface_of_revolution(profile, PITCH, t_range)  # type: ignore[misc]
 
 
 def test_without_t_range_anywhere_it_raises():

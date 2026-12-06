@@ -1043,14 +1043,15 @@ def _revolution_table(
 
 
 def revolution_area(
-    profile: Profile, t_range: tuple[float, float] | None = None
+    profile: Profile, *, t_range: tuple[float, float] | None = None
 ) -> float:
     """Area of the surface swept by ``profile`` over ``t_range``.
 
     ``2 pi`` times the integral of `Profile.jacobian`, by the trapezoid rule
     on `_REVOLUTION_SAMPLES` points. Exact for a cone, about 1e-9 relative
-    for a spherical cap. ``t_range`` defaults to ``profile.t_range``; with
-    neither, or with ``rho`` negative anywhere, raises `ValueError`.
+    for a spherical cap. ``t_range``, keyword-only like in the rest of the
+    family, defaults to ``profile.t_range``; with neither, or with ``rho``
+    negative anywhere, raises `ValueError`.
     """
     return float(_revolution_table(profile, t_range)[1][-1])
 
@@ -1065,14 +1066,16 @@ def revolution_count(
     """
     if not pitch > 0.0:
         raise ValueError(f"pitch must be positive, got {pitch!r}")
-    return max(round(revolution_area(profile, t_range) / hex_cell_area(pitch)), 1)
+    return max(
+        round(revolution_area(profile, t_range=t_range) / hex_cell_area(pitch)), 1
+    )
 
 
 def revolution_cell_area(
     profile: Profile, pitch: float, *, t_range: tuple[float, float] | None = None
 ) -> float:
     """Area assigned to one node, ``revolution_area / n``, equal for all."""
-    return revolution_area(profile, t_range) / revolution_count(
+    return revolution_area(profile, t_range=t_range) / revolution_count(
         profile, pitch, t_range=t_range
     )
 
@@ -1743,5 +1746,5 @@ def surface_of_revolution(
         normals if outward else -normals,
         tangents,
         revolution_cell_area(profile, pitch, t_range=t_range),
-        revolution_area(profile, t_range),
+        revolution_area(profile, t_range=t_range),
     )
