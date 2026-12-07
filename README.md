@@ -24,7 +24,7 @@ Gor'kov potential and force on a small particle. The geometry of the field
 (nodes, beam pattern, trap positions) comes out of the surface itself, with no
 calibration per transducer.
 
-> **Status: alpha (0.1.x).** The API may still change. See
+> **Status: alpha (0.x).** The API may still change. See
 > [Scope and limitations](#scope-and-limitations) before relying on a result.
 
 ## Installation
