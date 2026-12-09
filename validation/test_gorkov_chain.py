@@ -353,6 +353,22 @@ def test_piston_axis_force_is_axial(piston_table):
     symmetric, they are 6.5 per cent of the largest force at lambda/10 and
     1.6 per cent at lambda/40 on the solved branch, falling with the mesh.
     """
+    print("\npiston axis, transverse force: max|F_x| / max|F_z|, max|F_y| / max|F_z|")
+    print(
+        f"{'mesh':>8} {'N':>6} {'Sol F_x':>9} {'Sol F_y':>9} "
+        f"{'Baf F_x':>9} {'Baf F_y':>9}"
+    )
+    for row in piston_table:
+        ratios = []
+        for solver in ("solved", "baffled"):
+            F = row[solver]["F"]
+            Fz = np.abs(F[:, 2]).max()
+            ratios += [np.abs(F[:, 0]).max() / Fz, np.abs(F[:, 1]).max() / Fz]
+        print(
+            f"lambda/{row['density']:<2d} {row['n']:>6d} "
+            + " ".join(f"{q:>9.2e}" for q in ratios)
+        )
+
     for row in piston_table:
         ceiling = PISTON_TRANSVERSE_TOL[row["density"]]
         for solver in ("solved", "baffled"):
