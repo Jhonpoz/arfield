@@ -105,9 +105,9 @@ Fz_map = F[:, 2].reshape(X.shape)
 ### 3. A focused spherical cap
 
 `mesh.sphere` with a `half_angle` gives a cap around `+z`, centered on its
-center of curvature. Its normals point at that center by default
-(`concave=True`), so the concave face radiates, which is the face of a focused
-transducer:
+center of curvature. Its normals point at that center by default (those of a
+closed sphere point outwards), so the concave face radiates, which is the face
+of a focused transducer:
 
 ```python
 bowl = mesh.sphere(30e-3, wavelength / 15, half_angle=np.deg2rad(30))

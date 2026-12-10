@@ -902,7 +902,7 @@ def sphere(
     inner_angle: float = 0.0,
     center: ArrayLike | None = None,
     axis: ArrayLike | None = None,
-    concave: bool = True,
+    concave: bool | None = None,
 ) -> Mesh:
     """Sphere, spherical cap, or the zone between two polar angles.
 
@@ -928,9 +928,11 @@ def sphere(
     axis
         Direction the cap points, needing no normalization. Default ``+z``.
     concave
-        Orientation of the normals. ``True``, the default, points them at
-        ``center``: the concave face of a cap. ``False`` points them away:
-        the convex face, and the closed sphere seen from outside.
+        Orientation of the normals. ``True`` points them at ``center``: the
+        concave face of a cap. ``False`` points them away: the convex face,
+        and the closed sphere seen from outside. ``None``, the default, is
+        ``False`` for the closed sphere and ``True`` for any open one, the
+        face that radiates in the usual use of each.
 
     Returns
     -------
@@ -945,6 +947,9 @@ def sphere(
             "need 0 <= inner_angle < half_angle <= pi, got "
             f"inner_angle={inner_angle!r}, half_angle={half_angle!r}"
         )
+    if concave is None:
+        is_closed = inner_angle == 0.0 and half_angle == np.pi
+        concave = not is_closed
     z_top, z_bottom = np.cos(inner_angle), np.cos(half_angle)
     area = float(2.0 * np.pi * radius**2 * (z_top - z_bottom))
     n = _count(area, pitch)

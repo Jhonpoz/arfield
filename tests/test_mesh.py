@@ -458,13 +458,27 @@ def test_sphere_bands_hold_one_node_each():
     np.testing.assert_allclose(z, expected, rtol=1e-12)
 
 
-def test_sphere_is_concave_by_default():
+@pytest.mark.parametrize(
+    ("half", "inner", "default_sign"),
+    [
+        (np.pi, 0.0, 1.0),  # closed: outwards
+        (np.radians(180), 0.0, 1.0),  # closed, written in degrees
+        (1.0, 0.0, -1.0),  # cap: towards the center
+        (2.5, 1.0, -1.0),  # zone
+        (np.pi, 1.0, -1.0),  # sphere with a hole: open
+    ],
+)
+def test_sphere_orientation(half, inner, default_sign):
     center = np.array([0.0, 0.0, 0.1])
-    concave = mesh.sphere(0.02, 2e-3, center=center)
-    convex = mesh.sphere(0.02, 2e-3, center=center, concave=False)
-    radial = (concave.points - center) / 0.02
-    np.testing.assert_allclose(concave.normals, -radial, atol=1e-15)
-    np.testing.assert_allclose(convex.normals, radial, atol=1e-15)
+    for concave, sign in ((None, default_sign), (True, -1.0), (False, 1.0)):
+        m = mesh.sphere(
+            0.02, 2e-3, half, inner_angle=inner, center=center, concave=concave
+        )
+        radial = (m.points - center) / 0.02
+        np.testing.assert_allclose(m.normals, sign * radial, atol=1e-14)
+    omitted = mesh.sphere(0.02, 2e-3, half, inner_angle=inner, center=center)
+    radial = (omitted.points - center) / 0.02
+    np.testing.assert_allclose(omitted.normals, default_sign * radial, atol=1e-14)
 
 
 @pytest.mark.parametrize(

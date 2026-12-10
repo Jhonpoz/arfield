@@ -38,9 +38,10 @@ planes come out with their natural axes and with every matrix entry exactly
 | `(0, -1, 0)` | `x`, `z` | `-y` |
 | `(1, 0, 0)` | `y`, `z` | `+x` |
 
-**Orientation.** `sphere` and `cone` take `concave=True` by default: normals
-towards the center of the sphere, or towards the axis of the cone. The
-pulsating sphere passes `concave=False`. `surface_of_revolution` keeps
+**Orientation.** `cone` takes `concave=True` by default: normals towards the
+axis. `sphere` takes `concave=None`: a closed sphere points its normals
+outwards, an open one (cap, zone) towards its center, and an explicit `True`
+or `False` overrides either. `surface_of_revolution` keeps
 `outward`, tied to the direction the profile is traversed, because a profile
 can be concave in one stretch and convex in another.
 
@@ -58,14 +59,21 @@ can be concave in one stretch and convex in another.
   along `-z` for `axis = (1, 0, 0)`, so a field map in `xz` or `yz` would come
   out with a reversed or swapped axis. The projection rule gives the natural
   axes for the three coordinate planes and is exact there.
-- **A default that depends on whether the sphere is closed.** Rejected as a
-  hidden rule.
+- **`concave=True` for every sphere.** One rule, and the first choice; the
+  alternative was rejected then as a hidden rule. Reversed by the author on
+  10 Dec 2026: a closed sphere built without the argument solved the wrong
+  problem in silence. Measured on a pulsating sphere, in air at 40 kHz and
+  `lambda/10`, the inward normals gave 1.13 times the exact pressure
+  magnitude, some 85 degrees out of phase, at a radius of 0.6 `lambda`, and
+  0.14-0.16 times at 1.0 `lambda`.
+- **`concave` as a required argument.** Explicit, but it has to be written on
+  every cap.
 
 ## Consequences
 
 - `plane=` and `outward=` disappear from `circle`, `rectangle`, `sphere` and
-  `cone`; scripts that used `outward=False` drop it, and the pulsating sphere
-  adds `concave=False`.
+  `cone`; scripts that used `outward=False` drop it. The pulsating sphere
+  passes `concave=False`, which is also what a closed sphere gets by default.
 - For `axis` exactly along `+x` the rule switches to `+y`; near it the frame
   turns quickly with `axis`. Only the in-plane orientation is affected, which
   matters for `rectangle` and `hex_rectangle`, and `rotated` turns a mesh
