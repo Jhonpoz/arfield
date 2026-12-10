@@ -47,8 +47,10 @@ README:
   surface, in two stretches of the axis:
 
   - Beyond ``NEAR_END`` (6 mm, 1.2 radii), its error falls with the mesh.
-  - Closer than that, it sits on a near floor of about 2 per cent that
-    does not fall with the mesh and is not explained. It is **not** the
+  - Closer than that, it sits on a near floor of about 1 per cent on the
+    ring disc that does not fall with the mesh and is not explained. On
+    the Vogel disc of v0.2.0 the floor was about 2 per cent, and the
+    diagnosis that follows was made there. It is **not** the
     difference between a baffled and an unbaffled piston: emulating a
     baffle with a rigid ring of up to four radii around the piston, in the
     same `Radiator`, halves the error far away and leaves the near floor at
@@ -58,10 +60,11 @@ README:
     boundary is set where it stops doing so. That stretch gets a ceiling,
     not a convergence test.
 
-  The Vogel spiral is not axially symmetric, so ``F_x`` and ``F_y`` on the
-  axis are not zero on a finite mesh: 6.5 per cent of the largest force at
-  lambda/10 and 1.6 per cent at lambda/40 on the solved branch. They are
-  checked against a ceiling per density.
+  ``F_x`` and ``F_y`` vanish on the axis in the continuum. On the solved
+  branch, on rings with an azimuthal tangent, they are at most 1.4e-5 of the
+  largest force at every density. The baffled branch runs on the Vogel
+  spiral, which is not axially symmetric, and gives 2.3 per cent at lambda/10
+  and 0.12 at lambda/40. Both are checked against a ceiling per density.
 
 The error is the L2 norm of the difference over the line, normalized by the
 largest value of the reference: ``rms(num - ref) / max|ref|``. Not point by
@@ -125,16 +128,18 @@ PISTON_START = PISTON_RADIUS / 2
 NEAR_END = 6.0e-3
 
 # --------------------------------------------------------------------------
-# tolerances -- provisional, [C]. Measured 6 Dec 2026 while writing this
-# file, as rms(num - ref) / max|ref|, from lambda/10 to lambda/40:
+# tolerances -- provisional, [C]. Set 6 Dec 2026 on the meshes of v0.2.0;
+# the figures below are of 10 Dec 2026, with the solved piston on rings and
+# the baffled one on a Vogel disc (ADR 0018), as rms(num - ref) / max|ref|,
+# from lambda/10 to lambda/40:
 #   sphere            U 0.57 / 0.35 / 0.28 %   F_r 0.48 / 0.29 / 0.22 %
-#                     transverse F 2.0e-3 / 3.9e-4 / 4.7e-4 of max|F|
+#                     transverse F 1.9e-3 / 3.6e-4 / 4.8e-4 of max|F|
 #   piston, baffled   U 7.7e-6 / 5.4e-7 / 3.7e-8   F_z 1.7e-5 / 1.3e-6 / 9.2e-8
-#   piston, solved,   U 0.94 / 0.84 / 0.72 %   F_z 0.098 / 0.104 / 0.089 %
+#   piston, solved,   U 1.04 / 0.73 / 0.48 %   F_z 0.097 / 0.079 / 0.059 %
 #     z >= NEAR_END
-#   piston, solved,   U 0.99 / 1.60 / 2.18 %   F_z 1.66 / 1.36 / 2.03 %
+#   piston, solved,   U 0.97 / 1.05 / 1.09 %   F_z 0.96 / 1.01 / 0.94 %
 #     z < NEAR_END    (the near floor; it does not fall with the mesh)
-#   piston, transverse F on the axis, solved 6.5e-2 / 2.8e-2 / 1.6e-2,
+#   piston, transverse F on the axis, solved 5.4e-6 / 1.4e-5 / 2.0e-6,
 #     baffled 2.3e-2 / 5.2e-3 / 1.2e-3 of max|F|
 # Error tolerances apply to the finest mesh, except the near ceiling, which
 # applies to every mesh because the floor does not fall.
@@ -357,9 +362,11 @@ def test_gorkov_on_piston_axis(piston_table):
 def test_piston_axis_force_is_axial(piston_table):
     """F_x and F_y on the axis, against a ceiling per density.
 
-    They vanish in the continuum. On a Vogel spiral, which is not axially
-    symmetric, they are 6.5 per cent of the largest force at lambda/10 and
-    1.6 per cent at lambda/40 on the solved branch, falling with the mesh.
+    They vanish in the continuum. On the solved branch, on rings with an
+    azimuthal tangent, they are at most 1.4e-5 of the largest force. The
+    baffled branch runs on a Vogel spiral, which is not axially symmetric:
+    2.3 per cent at lambda/10 and 0.12 at lambda/40. The ceilings were set on
+    the Vogel disc for both branches.
     """
     print("\npiston axis, transverse force: max|F_x| / max|F_z|, max|F_y| / max|F_z|")
     print(
