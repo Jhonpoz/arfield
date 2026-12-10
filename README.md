@@ -57,7 +57,7 @@ air = arf.Medium(c=343.0, rho=1.2)
 kf = 2 * np.pi * 40e3 / air.c            # 40 kHz in air
 wavelength = 2 * np.pi / kf
 
-piston = mesh.vogel_circle(4.95e-3, wavelength / 20)   # radius, node spacing
+piston = mesh.circle(4.95e-3, wavelength / 20)         # radius, node spacing
 rad = arf.Radiator(piston, 1.0, kf, air)               # v0 = 1 m/s, solved once
 
 z = np.linspace(5e-3, 60e-3, 200)
@@ -105,12 +105,12 @@ Fz_map = F[:, 2].reshape(X.shape)
 ### 3. A focused spherical cap
 
 `mesh.sphere` with a `half_angle` gives a cap around `+z`, centered on its
-center of curvature. `outward=False` makes the concave face radiate, which is
-the face of a focused transducer:
+center of curvature. Its normals point at that center by default (those of a
+closed sphere point outwards), so the concave face radiates, which is the face
+of a focused transducer:
 
 ```python
-bowl = mesh.sphere(30e-3, wavelength / 15,
-                   half_angle=np.deg2rad(30), outward=False)
+bowl = mesh.sphere(30e-3, wavelength / 15, half_angle=np.deg2rad(30))
 rad = arf.Radiator(bowl, 1.0, kf, air)
 
 z = np.linspace(-10e-3, 25e-3, 351)          # from beyond the center to near the cap
@@ -131,9 +131,16 @@ transducer. That is physics (focal shift), not an error.
 *Gor'kov potential `U` and force `F_z` of this cap on the same plane, for the
 bead of section 2, computed as in that section.*
 
-Other shapes in `arfield.mesh`: `cone` (full or truncated, either face), and
+Every constructor in `arfield.mesh` returns the same `Mesh`, placed with
+`center` and `axis`. Surfaces: `circle` (rings by default; `"vogel"`, `"hex"`
+or `"rect"` with `lattice`), `rectangle` (a grid, with `grid_shape` to reshape
+per-node results), `hex_rectangle`, `sphere` (closed, cap, or a zone with
+`inner_angle`), `cone` (full or truncated, concave by default),
 `surface_of_revolution` for any profile `(rho, z)` turned about an axis,
-including one built from measured points with `profile_from_points`.
+including one built from measured points with `profile_from_points`, and
+`plane_from_points` for any flat outline whose nodes and areas you choose.
+Curves, which carry points only and serve to observe: `line`, `arc` and
+`curve_from_points`.
 
 ![Disc, spherical cap and cone meshes](docs/figures/meshes.png)
 

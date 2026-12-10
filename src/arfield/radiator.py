@@ -80,7 +80,7 @@ class Radiator:
 
     Examples
     --------
-    >>> disc = mesh.vogel_circle(radius, pitch)  # doctest: +SKIP
+    >>> disc = mesh.circle(radius, pitch)  # doctest: +SKIP
     >>> rad = Radiator(disc, 0.5, kf, Medium(c=343.0, rho=1.2))  # doctest: +SKIP
     >>> p = rad.field(targets).pressure(rad.strengths)  # doctest: +SKIP
     """
@@ -107,7 +107,7 @@ class Radiator:
             self.mesh.points,
             self.mesh.normals,
             self.mesh.tangents,
-            self.mesh.cell_area,
+            self.mesh.cell_areas,
             alpha=self.alpha,
         )
 

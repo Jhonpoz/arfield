@@ -30,7 +30,7 @@ class Source:
 
     The class holds geometry and computes nothing else. It does not build the
     mesh and does not know what shape the surface has: it takes four arrays,
-    so ``Source(mesh.points, mesh.normals, mesh.tangents, mesh.cell_area)``
+    so ``Source(mesh.points, mesh.normals, mesh.tangents, mesh.cell_areas)``
     works without this module importing the mesh module. It does not move the
     surface either; a surface is placed and oriented before it becomes a
     source layer. Source strengths are unknown at this stage;
@@ -125,6 +125,23 @@ class Source:
     alpha: float = 0.25
 
     def __post_init__(self) -> None:
+        # np.array(None, dtype=float) is a 0-d NaN that broadcasts against
+        # everything: a curve passed here would yield NaN positions, silently.
+        missing = [
+            name
+            for name, value in (
+                ("normals", self.normals),
+                ("tangents", self.tangents),
+                ("cell_area", self.cell_area),
+            )
+            if value is None
+        ]
+        if missing:
+            raise ValueError(
+                f"a source layer needs a surface, but {', '.join(missing)} is None; "
+                "a curve (mesh.line, mesh.arc, mesh.curve_from_points) can be "
+                "observed but cannot radiate"
+            )
         points = np.array(self.points, dtype=np.float64, order="C")
         normals = np.array(self.normals, dtype=np.float64, order="C")
         tangents = np.array(self.tangents, dtype=np.float64, order="C")

@@ -147,21 +147,22 @@ def error_metrics(p_num: np.ndarray, p_ref: np.ndarray) -> dict[str, float]:
 
 def axis_line() -> np.ndarray:
     """Targets on the axis, from the surface plane out to Z_MAX."""
-    return mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, Z_MAX], LINE_SPACING)
+    return mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, Z_MAX], LINE_SPACING).points
 
 
 def three_curves(density: int, alpha: float = ALPHA) -> dict:
     """Closed form, Rayleigh branch and solved branch on one mesh.
 
-    The disc is a Vogel spiral rather than the hexagonal lattice: its cells
-    are exactly equal in area and the meshed area is exactly the disc area,
-    which is what makes the error monotone in the mesh (HALLAZGOS_hito1.md,
-    section 7). A lattice clipped to a circle keeps whole border cells and
-    the effective radius jumps with the count.
+    The disc is the default of `mesh.circle`, equal-area rings: its cells are
+    exactly equal in area and the meshed area is exactly the disc area, which
+    is what makes the error monotone in the mesh (HALLAZGOS_hito1.md, section
+    7). A lattice clipped to a circle keeps whole border cells and the
+    effective radius jumps with the count. Until 10 Dec 2026 it was a Vogel
+    spiral; ADR 0018 gives what changed in the figures below.
     """
-    disc = mesh.vogel_circle(RADIUS, WAVELENGTH / density)
+    disc = mesh.circle(RADIUS, WAVELENGTH / density)
     layer = arf.Source(
-        disc.points, disc.normals, disc.tangents, disc.cell_area, alpha=alpha
+        disc.points, disc.normals, disc.tangents, disc.cell_areas, alpha=alpha
     )
     targets = axis_line()
     z = targets[:, 2]
@@ -173,7 +174,7 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
     a_solved = arf.solve_strength(matrix, v0)
     a_rayleigh = arf.baffled_strength(V0, layer.cell_areas, KF, C, RHO)
 
-    rs = float(layer.rs)
+    rs = float(layer.rs.mean())
     field = arf.Field(targets, layer.positions, KF)
     return {
         "n": len(disc),
@@ -188,6 +189,37 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
         "p_solved": field.pressure(a_solved),
         "strength_ratio": float(np.abs(a_solved).mean() / np.abs(a_rayleigh).mean()),
     }
+
+
+def rayleigh_curve(density: int) -> dict:
+    """The Rayleigh branch alone, on a Vogel disc.
+
+    On the axis every node of a ring sits at the same distance, so the rings
+    of the default disc integrate over the radius with one point per ring;
+    the Vogel spiral puts every node at its own radius (ADR 0018).
+    RAYLEIGH_TOL was set on the spiral and checks this sum against the
+    integral, so it is checked here on the spiral. No linear system: this is
+    cheap.
+    """
+    disc = mesh.circle(RADIUS, WAVELENGTH / density, lattice="vogel")
+    layer = arf.Source(
+        disc.points, disc.normals, disc.tangents, disc.cell_areas, alpha=ALPHA
+    )
+    targets = axis_line()
+    strengths = arf.baffled_strength(V0, layer.cell_areas, KF, C, RHO)
+    rs = float(layer.rs.mean())
+    return {
+        "p_rayleigh": arf.Field(targets, layer.positions, KF).pressure(strengths),
+        "p_ref_shifted": axial_pressure_baffled_piston(
+            targets[:, 2] + rs, RADIUS, V0, KF, C, RHO
+        ),
+    }
+
+
+@pytest.fixture(scope="module")
+def rayleigh_benchmark() -> dict:
+    """The Rayleigh branch on the finest Vogel disc."""
+    return rayleigh_curve(DENSITIES[-1])
 
 
 @pytest.fixture(scope="module")
@@ -225,7 +257,7 @@ def density_table() -> list[dict]:
 # --------------------------------------------------------------------------
 
 
-def test_rayleigh_branch_is_the_rayleigh_integral(benchmark):
+def test_rayleigh_branch_is_the_rayleigh_integral(rayleigh_benchmark):
     """Against the closed form on the plane of the sources: an identity.
 
     This is the curve that has to be exact. It contains no linear system, so
@@ -233,7 +265,9 @@ def test_rayleigh_branch_is_the_rayleigh_integral(benchmark):
     factor of two of the baffle -- and each of those is a factor, not a
     shape, so a tight L2 catches all three.
     """
-    metrics = error_metrics(benchmark["p_rayleigh"], benchmark["p_ref_shifted"])
+    metrics = error_metrics(
+        rayleigh_benchmark["p_rayleigh"], rayleigh_benchmark["p_ref_shifted"]
+    )
     assert metrics["L_2"] < RAYLEIGH_TOL, metrics
 
 

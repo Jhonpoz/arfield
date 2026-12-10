@@ -58,8 +58,8 @@ def surface_samples(layer, n_radial=32, n_angular=64):
 
 
 def solved_layer():
-    m = mesh.circle(RADIUS, PITCH)
-    layer = Source(m.points, m.normals, m.tangents, m.cell_area)
+    m = mesh.circle(RADIUS, PITCH, lattice="hex")
+    layer = Source(m.points, m.normals, m.tangents, m.cell_areas)
 
     matrix = compute_euler_gradn_green_TS(
         layer.collocation, layer.normals, layer.positions, KF, C, RHO
@@ -119,6 +119,6 @@ def test_the_strengths_are_of_the_size_the_assignment_branch_predicts():
     dropped cell area as orders of magnitude.
     """
     layer, strengths = solved_layer()
-    assigned = abs(2.0 * KF * C * RHO * V0 * float(layer.cell_area))
+    assigned = abs(2.0 * KF * C * RHO * V0 * float(layer.cell_area[0]))
     ratio = abs(strengths).mean() / assigned
     assert 0.1 < ratio < 1.20, f"solved / assigned = {ratio}"

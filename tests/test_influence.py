@@ -29,7 +29,7 @@ PITCH = 8.575e-3 / 20.0
 
 
 def disc():
-    return mesh.circle(RADIUS, PITCH)
+    return mesh.circle(RADIUS, PITCH, lattice="hex")
 
 
 def cloud(n, seed, spread=0.05, offset=0.0):
@@ -103,7 +103,7 @@ def test_read_only_inputs_are_accepted():
     only when fed a real Source -- never in a test built from fresh arrays.
     """
     m = disc()
-    layer = Source(m.points, m.normals, m.tangents, m.cell_area)
+    layer = Source(m.points, m.normals, m.tangents, m.cell_areas)
     assert not layer.positions.flags.writeable
 
     compute_green_TS(layer.collocation, layer.positions, KF)
@@ -424,5 +424,5 @@ def test_the_euler_matrix_never_builds_the_complex_gradient():
 def test_grad_green_accepts_read_only_inputs():
     """Source.positions is frozen, and it is what this receives."""
     m = disc()
-    layer = Source(m.points, m.normals, m.tangents, m.cell_area)
+    layer = Source(m.points, m.normals, m.tangents, m.cell_areas)
     compute_grad_green_TSj(layer.collocation, layer.positions, KF)

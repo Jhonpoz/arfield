@@ -15,12 +15,12 @@ PITCH = 8.575e-3 / 20.0
 
 
 def disc():
-    return mesh.circle(RADIUS, PITCH)
+    return mesh.circle(RADIUS, PITCH, lattice="hex")
 
 
 def make_layer(**kwargs):
     m = disc()
-    return Source(m.points, m.normals, m.tangents, m.cell_area, **kwargs)
+    return Source(m.points, m.normals, m.tangents, m.cell_areas[0], **kwargs)
 
 
 def r_cell(cell_area):
@@ -50,7 +50,7 @@ def no_third_component(offset, layer, along_normal, along_tangent):
 def test_source_takes_plain_arrays_from_a_mesh():
     """Source must not depend on mesh; it takes arrays, not a Mesh."""
     m = disc()
-    made = Source(m.points, m.normals, m.tangents, m.cell_area)
+    made = Source(m.points, m.normals, m.tangents, m.cell_areas)
     assert made.points.shape[0] == len(m)
     assert made.points == pytest.approx(m.points)
 
@@ -135,7 +135,7 @@ def test_points_are_kept_exactly_as_supplied():
     self-consistent and wrong.
     """
     m = disc()
-    layer = Source(m.points, m.normals, m.tangents, m.cell_area)
+    layer = Source(m.points, m.normals, m.tangents, m.cell_areas)
     assert np.array_equal(layer.points, m.points)
 
 
@@ -148,8 +148,8 @@ def test_sources_sit_behind_the_surface():
 
 def test_scalar_and_per_node_cell_area_agree():
     m = disc()
-    scalar = Source(m.points, m.normals, m.tangents, m.cell_area)
-    per_node = Source(m.points, m.normals, m.tangents, np.full(len(m), m.cell_area))
+    scalar = Source(m.points, m.normals, m.tangents, m.cell_areas[0])
+    per_node = Source(m.points, m.normals, m.tangents, np.full(len(m), m.cell_areas[0]))
     assert per_node.rs.shape == (len(m),)
     assert per_node.xi.shape == (len(m),)
     assert per_node.positions == pytest.approx(scalar.positions)
@@ -254,7 +254,7 @@ def test_a_sweep_is_a_loop_over_constructions():
     """No sweep helper: the script builds one layer per alpha."""
     m = disc()
     layers = [
-        Source(m.points, m.normals, m.tangents, m.cell_area, alpha=a)
+        Source(m.points, m.normals, m.tangents, m.cell_areas[0], alpha=a)
         for a in (0.15, 0.35)
     ]
     assert float(layers[1].rs) == pytest.approx(0.35 / 0.15 * float(layers[0].rs))
@@ -284,7 +284,7 @@ def test_construction_does_not_touch_the_caller_arrays():
     normals = np.array(m.normals)
     tangents = np.array(m.tangents)
 
-    layer = Source(points, normals, tangents, m.cell_area)
+    layer = Source(points, normals, tangents, m.cell_areas)
 
     assert points.flags.writeable
     assert normals.flags.writeable
@@ -326,3 +326,10 @@ def test_arrays_are_read_only(name):
     """Derived arrays too: writing into positions desyncs it from points."""
     array = getattr(make_layer(), name)
     assert not array.flags.writeable
+
+
+def test_a_curve_cannot_be_a_source_layer():
+    """A curve has no normals, tangents or areas; NaN must not slip through."""
+    curve = mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, 1e-2], 1e-3)
+    with pytest.raises(ValueError, match="cannot radiate"):
+        Source(curve.points, curve.normals, curve.tangents, curve.cell_areas)

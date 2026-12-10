@@ -56,7 +56,7 @@ explicitly, since importing them is a statement that you want this
 package's idea of a surface::
 
     from arfield import mesh
-    disc = mesh.vogel_circle(radius, pitch)
+    disc = mesh.circle(radius, pitch)
 
 ``Radiator`` binds steps two to four in one call, for the script that wants
 a field and not the matrix behind it. It runs the same sequence, and every
