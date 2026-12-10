@@ -1,6 +1,6 @@
 # 0018 - The tangent is azimuthal on every surface; the disc defaults to rings
 
-Status: proposed (validation choice decided 10 Dec 2026)
+Status: accepted
 Date: 2026-12-10
 
 Related: 0004 (the mesh owns the frame), 0007 (`xi*` displaces the

@@ -1,6 +1,6 @@
 # 0019 - Every surface is placed by `center` and `axis`; caps and cones are concave by default
 
-Status: proposed
+Status: accepted
 Date: 2026-12-10
 
 Related: 0004 (the mesh owns the frame), 0017 (one mesh type).

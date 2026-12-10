@@ -1,6 +1,6 @@
 # 0017 - One `Mesh` type, every field per node, `None` where a field means nothing
 
-Status: proposed
+Status: accepted
 Date: 2026-12-10
 
 Related: 0003 (frozen geometry), 0004 (the mesh owns the frame), 0016
