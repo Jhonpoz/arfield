@@ -156,17 +156,17 @@ def phase_error_deg(p_num: np.ndarray, p_ref: np.ndarray) -> np.ndarray:
 
 
 def radial_line() -> tuple[np.ndarray, np.ndarray]:
-    targets = mesh.line([0.0, 0.0, R_START], [0.0, 0.0, R_END], LINE_SPACING)
+    targets = mesh.line([0.0, 0.0, R_START], [0.0, 0.0, R_END], LINE_SPACING).points
     return targets, np.linalg.norm(targets, axis=1)
 
 
 def sphere_case(density: int, alpha: float = ALPHA) -> dict:
-    surface = mesh.sphere(RADIUS, WAVELENGTH / density)
+    surface = mesh.sphere(RADIUS, WAVELENGTH / density, concave=False)
     layer = arf.Source(
         surface.points,
         surface.normals,
         surface.tangents,
-        surface.cell_area,
+        surface.cell_areas,
         alpha=alpha,
     )
     targets, r = radial_line()

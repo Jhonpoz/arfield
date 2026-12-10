@@ -60,7 +60,7 @@ def save(fig, name):
 
 
 def piston_axis():
-    piston = mesh.vogel_circle(PISTON_RADIUS, PISTON_PITCH)
+    piston = mesh.circle(PISTON_RADIUS, PISTON_PITCH)
     z = np.linspace(PISTON_PITCH, 60e-3, 400)
     axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
 
@@ -95,7 +95,7 @@ def distance_to_cap(points):
 
 def cap_plane():
     """Pressure, Gor'kov potential and F_z of the cap on the xz plane."""
-    bowl = mesh.sphere(CAP_RADIUS, CAP_PITCH, half_angle=CAP_HALF_ANGLE, outward=False)
+    bowl = mesh.sphere(CAP_RADIUS, CAP_PITCH, half_angle=CAP_HALF_ANGLE)
     rad = arf.Radiator(bowl, 1.0, KF, AIR)
 
     x = np.arange(-17e-3, 17e-3 + MAP_STEP / 2, MAP_STEP)
@@ -193,12 +193,12 @@ def spread_sample(surface, coarse):
 
 
 def meshes_figure():
-    cap = {"half_angle": CAP_HALF_ANGLE, "outward": False}
+    cap = {"half_angle": CAP_HALF_ANGLE}
     shapes = [
         (
-            "Disc (vogel_circle)",
-            mesh.vogel_circle(PISTON_RADIUS, PISTON_PITCH),
-            mesh.vogel_circle(PISTON_RADIUS, PISTON_RADIUS / 2.5),
+            "Disc (circle)",
+            mesh.circle(PISTON_RADIUS, PISTON_PITCH),
+            mesh.circle(PISTON_RADIUS, PISTON_RADIUS / 2.5),
         ),
         (
             "Spherical cap (sphere)",
@@ -207,8 +207,8 @@ def meshes_figure():
         ),
         (
             "Cone (cone)",
-            mesh.cone(10e-3, 10e-3, WAVELENGTH / 10),
-            mesh.cone(10e-3, 10e-3, 10e-3 / 2.5),
+            mesh.cone(10e-3, 10e-3, WAVELENGTH / 10, concave=False),
+            mesh.cone(10e-3, 10e-3, 10e-3 / 2.5, concave=False),
         ),
     ]
     fig = plt.figure(figsize=(10.5, 3.9), **BACKGROUND)

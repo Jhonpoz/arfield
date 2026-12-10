@@ -22,12 +22,14 @@ from arfield.source import Source
 AIR = Medium(c=343.0, rho=1.2)
 KF = 2.0 * np.pi * 40_000.0 / AIR.c
 V0 = 0.5 + 0.0j  # m/s
-DISC = mesh.vogel_circle(5e-3, 2e-3)  # 23 cells: fast, and N != 3
+DISC = mesh.circle(5e-3, 2e-3, lattice="vogel")  # 23 cells: fast, and N != 3
 TARGETS = np.array([[0.0, 0.0, 0.01], [0.002, 0.0, 0.02]])
 
 
 def manual_layer(alpha=0.25):
-    return Source(DISC.points, DISC.normals, DISC.tangents, DISC.cell_area, alpha=alpha)
+    return Source(
+        DISC.points, DISC.normals, DISC.tangents, DISC.cell_areas, alpha=alpha
+    )
 
 
 def test_the_solved_branch_matches_the_manual_pipeline():
@@ -147,3 +149,9 @@ def test_the_caller_v0_is_not_frozen_or_kept():
     rad = Radiator(DISC, v0, KF, AIR)
     assert v0.flags.writeable
     assert rad.v0 is not v0
+
+
+def test_a_curve_is_refused():
+    curve = mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, 1e-2], 1e-3)
+    with pytest.raises(ValueError, match="cannot radiate"):
+        Radiator(curve, V0, KF, AIR)

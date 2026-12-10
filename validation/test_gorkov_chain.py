@@ -226,13 +226,13 @@ def through_the_chain(radiator: arf.Radiator, targets: np.ndarray):
 
 
 def sphere_case(density: int) -> dict:
-    surface = mesh.sphere(SPHERE_RADIUS, WAVELENGTH / density)
+    surface = mesh.sphere(SPHERE_RADIUS, WAVELENGTH / density, concave=False)
     rad = arf.Radiator(surface, V0, KF, AIR)
     r = np.arange(SPHERE_START, LINE_END, LINE_SPACING)
     targets = np.column_stack([r, np.zeros_like(r), np.zeros_like(r)])
     U, F = through_the_chain(rad, targets)
     U_ref, F_ref = gorkov_of(*sphere_exact(r))
-    rs = float(rad.source.rs)
+    rs = float(rad.source.rs.mean())
     return {
         "density": density,
         "n": len(surface),
@@ -249,15 +249,23 @@ def sphere_case(density: int) -> dict:
 
 
 def piston_case(density: int) -> dict:
-    surface = mesh.vogel_circle(PISTON_RADIUS, WAVELENGTH / density)
+    pitch = WAVELENGTH / density
+    # Each branch on its own disc (ADR 0018). The solved branch uses the
+    # default rings. On the axis the baffled branch is a quadrature over the
+    # radius, and the Vogel spiral puts every node at its own radius; that is
+    # the disc PISTON_BAFFLED_TOL was set with.
+    surfaces = {
+        "solved": mesh.circle(PISTON_RADIUS, pitch),
+        "baffled": mesh.circle(PISTON_RADIUS, pitch, lattice="vogel"),
+    }
     z = np.arange(PISTON_START, LINE_END, LINE_SPACING)
     targets = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
     near = z < NEAR_END
-    row = {"density": density, "n": len(surface), "z": z}
-    for solver in ("solved", "baffled"):
+    row = {"density": density, "n": len(surfaces["solved"]), "z": z}
+    for solver, surface in surfaces.items():
         rad = arf.Radiator(surface, V0, KF, AIR, solver=solver)
         U, F = through_the_chain(rad, targets)
-        rs = float(rad.source.rs)
+        rs = float(rad.source.rs.mean())
         # The baffled branch is the Rayleigh sum over the plane of its
         # sources, so its closed form is taken there; the solved branch
         # imposes the velocity on the surface itself.

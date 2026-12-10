@@ -141,16 +141,16 @@ def far_field_arc() -> tuple[np.ndarray, np.ndarray]:
         0.0,
         np.pi,
         ARC_RADIUS * np.radians(ARC_STEP_DEGREES),
-    )
+    ).points
     theta = np.arctan2(targets[:, 0], targets[:, 2])
     return targets, theta
 
 
 def patterns(density: int, alpha: float = ALPHA) -> dict:
     """Closed form, Rayleigh branch and solved branch on one mesh."""
-    disc = mesh.vogel_circle(RADIUS, WAVELENGTH / density)
+    disc = mesh.circle(RADIUS, WAVELENGTH / density)
     layer = arf.Source(
-        disc.points, disc.normals, disc.tangents, disc.cell_area, alpha=alpha
+        disc.points, disc.normals, disc.tangents, disc.cell_areas, alpha=alpha
     )
     targets, theta = far_field_arc()
 
