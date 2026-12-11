@@ -65,10 +65,11 @@ piece stays exported for the script that does want the matrix::
     rad = Radiator(disc, v0, kf, medium)
     p = rad.field(targets).pressure(rad.strengths)
 
-Scope. One homogeneous, lossless fluid, and surfaces that do not see each
-other: there is no coupled block assembly, no reflector, and no layered or
-heterogeneous medium. A boundary condition is imposed, not negotiated
-between two surfaces.
+Scope. One homogeneous, lossless fluid; no layered or heterogeneous medium.
+Surfaces that see each other, a transducer and a reflector for instance,
+are solved as one coupled system by ``Radiator.from_surfaces``; a rigid
+reflector is a surface with ``v0 = 0``. Separate radiators do not see each
+other.
 
 References
 ----------
