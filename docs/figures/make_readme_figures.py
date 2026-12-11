@@ -2,19 +2,34 @@
 
 Run from anywhere with ``python docs/figures/make_readme_figures.py``. Uses
 only ``arfield``, NumPy and matplotlib; nothing is random, so every run gives
-the same figures. The parameters are those of the README examples: air at
-40 kHz, a 4.95 mm piston, and a 30 mm cap with a 30 degree half-angle that
-radiates from its concave face.
+the same figures. The parameters are those of the README examples:
+
+* the flat piston of Placko and Kundu, Fig. 1.35: 5 mm^2 in water at 5 MHz,
+  with 259 sources, the solved branch on rings and the baffled one on Vogel;
+* air at 40 kHz for the rest: a 5 mm piston facing a 30 mm rigid plate at
+  20 mm, two 30 mm caps with a 30 degree half-angle facing each other, and the
+  pressure of the single cap of the section "A single focused cap".
 
 No evaluation point lies closer than one mesh cell to its surface: the field
-of a point-source layer is not meaningful closer than that.
+of a point-source layer is not meaningful closer than that. Surfaces are drawn
+as solid bodies behind the face that radiates, over points that were never
+evaluated, so the drawing hides none of the field.
+
+Colors: one map for pressure, one for the potential, and a diverging one for
+the force. The figures in the repository were drawn with the author's own maps,
+which are not part of it. Point ``ARFIELD_COLORMAPS`` at that module, which
+names them in Spanish (see `load_colormaps`), to use them; without it the script
+falls back to matplotlib maps of the same kind: ``Greens``, ``bone`` and
+``PuOr_r``.
 """
 
+import importlib.util
+import os
 from pathlib import Path
 
 import matplotlib
 import numpy as np
-from matplotlib.patches import Circle, Wedge
+from matplotlib.patches import Rectangle, Wedge
 
 import arfield as arf
 from arfield import gorkov, mesh
@@ -22,24 +37,64 @@ from arfield import gorkov, mesh
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  backend must be set first
 
+
+def load_colormaps():
+    """Pressure, potential and force maps: the author's, or matplotlib's."""
+    path = os.environ.get("ARFIELD_COLORMAPS")
+    if not path:
+        print("colormaps: matplotlib equivalents (ARFIELD_COLORMAPS not set)")
+        return "Greens", "bone", "PuOr_r"
+    spec = importlib.util.spec_from_file_location("author_colormaps", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    print(f"colormaps: {path}")
+    return module.presion, module.potencial, module.fuerza  # codespell:ignore
+
+
+PRESSURE, POTENTIAL, FORCE = load_colormaps()
+
 OUT = Path(__file__).parent
 DPI = 110
 BACKGROUND = {"facecolor": "white"}
+SURFACE = {"facecolor": "0.35", "edgecolor": "none", "zorder": 3}
 
+# Example 1: Placko and Kundu, Fig. 1.35, at the 5 MHz its profile shows
+WATER = arf.Medium(c=1500.0, rho=1000.0)
+KF_WATER = 2 * np.pi * 5.0e6 / WATER.c
+WAVELENGTH_WATER = 2 * np.pi / KF_WATER
+DISC_AREA = 5.0e-6
+DISC_RADIUS = np.sqrt(DISC_AREA / np.pi)
+DISC_NODES = 259  # as in the book
+DISC_PITCH = np.sqrt(2 * DISC_AREA / (np.sqrt(3) * DISC_NODES))
+DISC_LATTICE = {"solved": "ring", "baffled": "vogel"}
+DISC_Z_MAX = 15e-3
+DISC_MAP_STEP = WAVELENGTH_WATER / 10
+
+# Everything else: air at 40 kHz
 AIR = arf.Medium(c=343.0, rho=1.2)
 KF = 2 * np.pi * 40e3 / AIR.c
 WAVELENGTH = 2 * np.pi / KF
 
-PISTON_RADIUS = 4.95e-3
-PISTON_PITCH = WAVELENGTH / 20
+# Example 2: piston facing a rigid plate
+PISTON_RADIUS = 5e-3
+PLATE_RADIUS = 30e-3
+GAP = 20e-3
+PLATE_PITCH = WAVELENGTH / 8
+PLATE_WIDTH = 40e-3  # of the observation plane
 
+# Example 3 and the single cap
 CAP_RADIUS = 30e-3
 CAP_HALF_ANGLE = np.deg2rad(30)
-CAP_PITCH = WAVELENGTH / 15
+CAP_PITCH = WAVELENGTH / 15  # single cap
+FACING_PITCH = WAVELENGTH / 10  # two facing caps
+
+MAP_STEP = WAVELENGTH / 20  # grid spacing of the xz maps in air
+
+# The meshes figure keeps the disc it always had: 4.95 mm, lambda / 20 in air.
+MESH_DISC_RADIUS = 4.95e-3
+MESH_DISC_PITCH = WAVELENGTH / 20
 
 EPS = arf.Particle(radius=1e-3, rho=13.8, c_l=900.0, c_t=700.0)
-
-MAP_STEP = 0.2e-3  # grid spacing of the xz maps
 
 CHUNK = 1000  # targets per Field, to bound the (M, N) tables
 
@@ -52,6 +107,11 @@ def axial_pressure_baffled_piston(z, a, v0, kf, c, rho):
     return rho * c * v0 * (np.exp(1j * kf * z) - np.exp(1j * kf * np.hypot(z, a)))
 
 
+def l2_of_magnitude(p_num, p_ref):
+    """Relative L2 error of |p|, the norm of ``validation/test_piston_axis.py``."""
+    return np.linalg.norm(np.abs(p_num) - np.abs(p_ref)) / np.linalg.norm(p_ref)
+
+
 def save(fig, name):
     path = OUT / name
     fig.savefig(path, dpi=DPI, **BACKGROUND)
@@ -59,22 +119,147 @@ def save(fig, name):
     print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB")
 
 
+def evaluate(rad, points, gorkov_too=False):
+    """Pressure, and optionally U and F_z, at ``points``, in chunks.
+
+    Rows of ``points`` that hold NaN are left NaN: those are the masked ones.
+    """
+    keep = np.flatnonzero(np.isfinite(points).all(axis=1))
+    p = np.full(len(points), np.nan, dtype=complex)
+    U = np.full(len(points), np.nan)
+    Fz = np.full(len(points), np.nan)
+    for start in range(0, len(keep), CHUNK):
+        rows = keep[start : start + CHUNK]
+        f = rad.field(points[rows])
+        pc = f.pressure(rad.strengths)
+        p[rows] = pc
+        if gorkov_too:
+            vc = f.velocity(rad.strengths)
+            dvc = f.velocity_gradient(rad.strengths)
+            U[rows] = gorkov.potential(pc, vc, EPS, AIR)
+            Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
+    return p, U, Fz
+
+
+def xz_plane(width, height, step, z_center):
+    """The observation grid of the README: a rectangle whose normal is -y."""
+    plane = mesh.rectangle(
+        width, height, step, step, center=(0, 0, z_center), axis=(0, -1, 0)
+    )
+    X = plane.points[:, 0].reshape(plane.grid_shape)
+    Z = plane.points[:, 2].reshape(plane.grid_shape)
+    return plane.points, X, Z
+
+
+def show_map(fig, ax, X, Z, data, cmap, label, symmetric=False):
+    limits = {}
+    if symmetric:
+        limit = np.nanmax(np.abs(data))
+        limits = {"vmin": -limit, "vmax": limit}
+    m = ax.pcolormesh(X * 1e3, Z * 1e3, data, shading="nearest", cmap=cmap, **limits)
+    fig.colorbar(m, ax=ax, label=label)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+
+
+def draw_slab(ax, half_width, z_face, thickness):
+    """A flat surface seen edge-on, as a body behind its face.
+
+    ``thickness`` carries the side: negative puts the body below ``z_face``.
+    """
+    z0 = min(z_face, z_face + thickness)
+    ax.add_patch(
+        Rectangle(
+            (-half_width * 1e3, z0 * 1e3),
+            2 * half_width * 1e3,
+            abs(thickness) * 1e3,
+            **SURFACE,
+        )
+    )
+
+
+# --------------------------------------------------------------------------
+# caps
+# --------------------------------------------------------------------------
+
+
+def cap_thickness():
+    return 0.05 * CAP_RADIUS
+
+
+def cap_mask(points, pitch, side=1):
+    """True where a point is within one cell of a cap, or inside its body.
+
+    The cap is the one around ``side * z``, centered at the origin, radiating
+    from its concave face. The body is a shell behind it, of the thickness
+    drawn by `draw_cap`.
+    """
+    z = side * points[:, 2]
+    r = np.linalg.norm(points, axis=1)
+    rho = np.hypot(points[:, 0], points[:, 1])
+    theta = np.arctan2(rho, z)
+    inside = theta <= CAP_HALF_ANGLE
+    rim = CAP_RADIUS * np.array([np.sin(CAP_HALF_ANGLE), np.cos(CAP_HALF_ANGLE)])
+    to_rim = np.hypot(rho - rim[0], z - rim[1])
+    near = np.where(inside, np.abs(r - CAP_RADIUS), to_rim) < pitch
+    behind = inside & (r >= CAP_RADIUS) & (r <= CAP_RADIUS + cap_thickness())
+    return near | behind
+
+
+def draw_cap(ax, side=1):
+    """The cap around ``side * z`` as a solid shell behind its concave face."""
+    spread = np.rad2deg(CAP_HALF_ANGLE)
+    middle = 90 if side > 0 else 270
+    ax.add_patch(
+        Wedge(
+            (0, 0),
+            (CAP_RADIUS + cap_thickness()) * 1e3,
+            middle - spread,
+            middle + spread,
+            width=cap_thickness() * 1e3,
+            **SURFACE,
+        )
+    )
+
+
+def mark_center(ax):
+    ax.plot(0, 0, "+", color="white", ms=12, mew=2.5, zorder=4)
+    ax.plot(0, 0, "+", color="black", ms=9, mew=1, zorder=5)
+
+
+# --------------------------------------------------------------------------
+# example 1: the piston of Placko and Kundu
+# --------------------------------------------------------------------------
+
+
+def disc(solver):
+    return mesh.circle(DISC_RADIUS, DISC_PITCH, lattice=DISC_LATTICE[solver])
+
+
 def piston_axis():
-    piston = mesh.circle(PISTON_RADIUS, PISTON_PITCH)
-    z = np.linspace(PISTON_PITCH, 60e-3, 400)
+    z = np.linspace(DISC_PITCH, DISC_Z_MAX, 1500)
     axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
 
+    exact = axial_pressure_baffled_piston(
+        z, DISC_RADIUS, 1.0, KF_WATER, WATER.c, WATER.rho
+    )
     fig, ax = plt.subplots(figsize=(6.4, 3.8), **BACKGROUND)
-    closed = axial_pressure_baffled_piston(z, PISTON_RADIUS, 1.0, KF, AIR.c, AIR.rho)
-    ax.plot(z * 1e3, np.abs(closed), color="black", lw=2.5, label="closed form")
+    ax.plot(z * 1e3, np.abs(exact) / 1e6, color="black", lw=2.5, label="closed form")
+    print(f"piston axis, 5 MHz, {DISC_NODES} sources, relative L2 of |p|:")
     for solver, style in (("solved", "-"), ("baffled", "--")):
-        rad = arf.Radiator(piston, 1.0, KF, AIR, solver=solver)
+        surface = disc(solver)
+        rad = arf.Radiator(surface, 1.0, KF_WATER, WATER, solver=solver)
         p = rad.field(axis).pressure(rad.strengths)
-        ax.plot(z * 1e3, np.abs(p), style, lw=1.5, label=f'solver="{solver}"')
+        error = 100 * l2_of_magnitude(p, exact)
+        print(
+            f"  {solver:>8}, {DISC_LATTICE[solver]}, N = {len(surface)}: {error:.2f} %"
+        )
+        ax.plot(z * 1e3, np.abs(p) / 1e6, style, lw=1.5, label=f'solver="{solver}"')
     ax.set_xlabel("z (mm)")
-    ax.set_ylabel("|p| (Pa)")
-    ax.set_title("Piston, radius 4.95 mm, 40 kHz in air, v0 = 1 m/s")
-    ax.set_xlim(0, 60)
+    ax.set_ylabel("|p| (MPa)")
+    ax.set_title("Piston of 5 mm², 5 MHz in water, 259 sources, v0 = 1 m/s")
+    ax.set_xlim(0, DISC_Z_MAX * 1e3)
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.3)
     ax.legend()
@@ -82,104 +267,160 @@ def piston_axis():
     save(fig, "piston_axis.png")
 
 
-def distance_to_cap(points):
-    """Exact distance from each point to the cap around +z, centered at 0."""
-    r = np.linalg.norm(points, axis=1)
-    rho = np.hypot(points[:, 0], points[:, 1])
-    theta = np.arctan2(rho, points[:, 2])
-    to_sphere = np.abs(r - CAP_RADIUS)
-    rim = CAP_RADIUS * np.array([np.sin(CAP_HALF_ANGLE), np.cos(CAP_HALF_ANGLE)])
-    to_rim = np.hypot(rho - rim[0], points[:, 2] - rim[1])
-    return np.where(theta <= CAP_HALF_ANGLE, to_sphere, to_rim)
-
-
-def cap_plane():
-    """Pressure, Gor'kov potential and F_z of the cap on the xz plane."""
-    bowl = mesh.sphere(CAP_RADIUS, CAP_PITCH, half_angle=CAP_HALF_ANGLE)
-    rad = arf.Radiator(bowl, 1.0, KF, AIR)
-
-    x = np.arange(-17e-3, 17e-3 + MAP_STEP / 2, MAP_STEP)
-    z = np.arange(-12e-3, 31e-3 + MAP_STEP / 2, MAP_STEP)
-    X, Z = np.meshgrid(x, z, indexing="ij")
-    plane = np.stack([X, np.zeros_like(X), Z], axis=-1).reshape(-1, 3)
-    keep = distance_to_cap(plane) >= CAP_PITCH
-
-    p = np.full(len(plane), np.nan, dtype=complex)
-    U = np.full(len(plane), np.nan)
-    Fz = np.full(len(plane), np.nan)
-    index = np.flatnonzero(keep)
-    for start in range(0, len(index), CHUNK):
-        rows = index[start : start + CHUNK]
-        f = rad.field(plane[rows])
-        pc = f.pressure(rad.strengths)
-        vc = f.velocity(rad.strengths)
-        dvc = f.velocity_gradient(rad.strengths)
-        p[rows] = pc
-        U[rows] = gorkov.potential(pc, vc, EPS, AIR)
-        Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
-
-    return X, Z, p.reshape(X.shape), U.reshape(X.shape), Fz.reshape(X.shape)
-
-
-def mark_cap(ax):
-    """The cap's trace on the plane, and its center of curvature.
-
-    The trace is a band as wide as the strip left unevaluated around the
-    cap, one cell on each side, widened by one grid step so that no masked
-    pixel shows past it. The ends are round, like the strip around the rim.
-    """
-    half_width = (CAP_PITCH + MAP_STEP) * 1e3
-    radius = CAP_RADIUS * 1e3
-    spread = np.rad2deg(CAP_HALF_ANGLE)
-    style = {"facecolor": "0.55", "edgecolor": "none", "zorder": 3}
-    ax.add_patch(
-        Wedge(
-            (0, 0),
-            radius + half_width,
-            90 - spread,
-            90 + spread,
-            width=2 * half_width,
-            **style,
-        )
+def piston_plane():
+    rad = arf.Radiator(disc("solved"), 1.0, KF_WATER, WATER)
+    points, X, Z = xz_plane(
+        6e-3, DISC_Z_MAX - DISC_PITCH, DISC_MAP_STEP, (DISC_Z_MAX + DISC_PITCH) / 2
     )
-    for side in (-1, 1):
-        rim = radius * np.array([side * np.sin(CAP_HALF_ANGLE), np.cos(CAP_HALF_ANGLE)])
-        ax.add_patch(Circle(rim, half_width, **style))
-    ax.plot(0, 0, "+", color="white", ms=12, mew=2)
-    ax.plot(0, 0, "+", color="black", ms=9, mew=1)
+    p, _, _ = evaluate(rad, points)
+
+    fig, ax = plt.subplots(figsize=(4.4, 7.0), **BACKGROUND)
+    show_map(fig, ax, X, Z, np.abs(p).reshape(X.shape) / 1e6, PRESSURE, "|p| (MPa)")
+    thickness = 0.015 * DISC_Z_MAX
+    draw_slab(ax, DISC_RADIUS, 0.0, -thickness)
+    ax.set_ylim(-1.5 * thickness * 1e3, DISC_Z_MAX * 1e3)
+    ax.set_title("Piston of 5 mm², 5 MHz in water", fontsize=10)
+    fig.tight_layout()
+    save(fig, "piston_plane.png")
+
+
+# --------------------------------------------------------------------------
+# example 2: reflection
+# --------------------------------------------------------------------------
+
+
+def reflection_maps():
+    piston = mesh.circle(PISTON_RADIUS, PLATE_PITCH)
+    plate = mesh.circle(PLATE_RADIUS, PLATE_PITCH, center=(0, 0, GAP), axis=(0, 0, -1))
+    rad = arf.Radiator.from_surfaces([(piston, 1.0), (plate, 0.0)], KF, AIR)
+    points, X, Z = xz_plane(PLATE_WIDTH, GAP - 2 * PLATE_PITCH, MAP_STEP, GAP / 2)
+    p, U, Fz = evaluate(rad, points, gorkov_too=True)
+    print(f"reflection, piston N = {len(piston)}, plate N = {len(plate)}")
+
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.6), **BACKGROUND)
+    panels = (
+        (np.abs(p), PRESSURE, "|p| (Pa)", False, "Pressure |p|"),
+        (U, POTENTIAL, "U (J)", False, "Gor'kov potential U"),
+        (Fz, FORCE, "F_z (N)", True, "Gor'kov force, z component"),
+    )
+    thickness = 1.2e-3
+    for ax, (data, cmap, label, symmetric, title) in zip(axes, panels, strict=True):
+        show_map(fig, ax, X, Z, data.reshape(X.shape), cmap, label, symmetric)
+        draw_slab(ax, PISTON_RADIUS, 0.0, -thickness)
+        draw_slab(ax, PLATE_WIDTH / 2, GAP, thickness)
+        ax.set_xlim(-PLATE_WIDTH / 2 * 1e3, PLATE_WIDTH / 2 * 1e3)
+        ax.set_ylim(-1.5 * thickness * 1e3, (GAP + 1.5 * thickness) * 1e3)
+        ax.set_title(title, fontsize=10)
+    fig.suptitle(
+        "Piston (bottom) facing a rigid plate (top), 40 kHz in air, "
+        "2 mm expanded-polystyrene bead",
+        fontsize=11,
+    )
+    fig.tight_layout()
+    save(fig, "reflection_maps.png")
+
+
+# --------------------------------------------------------------------------
+# example 3: two facing caps, uncoupled
+# --------------------------------------------------------------------------
+
+
+def facing_caps_uncoupled():
+    """|p| on the left half of the plane and F_z on the right half.
+
+    The field is symmetric about the axis, so each half shows all of its
+    quantity. Fields of the two radiators are added first and Gor'kov is
+    taken once, on the sums.
+    """
+    caps = [
+        mesh.sphere(CAP_RADIUS, FACING_PITCH, half_angle=CAP_HALF_ANGLE, axis=axis)
+        for axis in ((0, 0, 1), (0, 0, -1))
+    ]
+    radiators = [arf.Radiator(cap, 1.0, KF, AIR) for cap in caps]
+    points, X, Z = xz_plane(30e-3, 40e-3, MAP_STEP, 0.0)
+
+    p = np.zeros(len(points), dtype=complex)
+    Fz = np.zeros(len(points))
+    for start in range(0, len(points), CHUNK):
+        rows = slice(start, start + CHUNK)
+        fields = [rad.field(points[rows]) for rad in radiators]
+        pc, vc, dvc = (
+            sum(
+                getattr(f, name)(rad.strengths)
+                for f, rad in zip(fields, radiators, strict=True)
+            )
+            for name in ("pressure", "velocity", "velocity_gradient")
+        )
+        p[rows] = pc
+        Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
+    print(f"facing caps, N = {len(caps[0])} each")
+
+    left = X <= 0
+    pressure = np.where(left, np.abs(p).reshape(X.shape), np.nan)
+    force = np.where(left, np.nan, Fz.reshape(X.shape))
+    limit = np.nanmax(np.abs(force))
+
+    fig = plt.figure(figsize=(5.0, 7.0), layout="constrained", **BACKGROUND)
+    grid = fig.add_gridspec(2, 2, height_ratios=(1, 0.03))
+    ax = fig.add_subplot(grid[0, :])
+    mp = ax.pcolormesh(X * 1e3, Z * 1e3, pressure, shading="nearest", cmap=PRESSURE)
+    mf = ax.pcolormesh(
+        X * 1e3, Z * 1e3, force, shading="nearest", cmap=FORCE, vmin=-limit, vmax=limit
+    )
+    for cax, image, label in (
+        (fig.add_subplot(grid[1, 0]), mp, "|p| (Pa)"),
+        (fig.add_subplot(grid[1, 1]), mf, "F_z (N)"),
+    ):
+        fig.colorbar(image, cax=cax, orientation="horizontal", label=label)
+        cax.xaxis.get_offset_text().set_fontsize(8)
+        cax.tick_params(labelsize=8)
+    for side in (1, -1):
+        draw_cap(ax, side)
+    mark_center(ax)
+    edge = (CAP_RADIUS + cap_thickness()) * 1e3 + 1
+    ax.set_xlim(-17, 17)
+    ax.set_ylim(-edge, edge)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
     ax.set_aspect("equal")
+    ax.set_title("Two facing caps, without coupling\n|p|  |  F_z", fontsize=10)
+    save(fig, "facing_caps_uncoupled.png")
+
+
+# --------------------------------------------------------------------------
+# the single cap
+# --------------------------------------------------------------------------
+
+
+def cap_plane():
+    """Pressure of the cap on the xz plane."""
+    bowl = mesh.sphere(CAP_RADIUS, CAP_PITCH, half_angle=CAP_HALF_ANGLE)
+    rad = arf.Radiator(bowl, 1.0, KF, AIR)
+
+    step = 0.2e-3
+    x = np.arange(-17e-3, 17e-3 + step / 2, step)
+    z = np.arange(-12e-3, 33e-3 + step / 2, step)
+    X, Z = np.meshgrid(x, z, indexing="ij")
+    plane = np.stack([X, np.zeros_like(X), Z], axis=-1).reshape(-1, 3)
+    plane[cap_mask(plane, CAP_PITCH)] = np.nan
+
+    p, _, _ = evaluate(rad, plane)
+    return X, Z, p.reshape(X.shape)
 
 
 def cap_pressure_figure(X, Z, p):
     fig, ax = plt.subplots(figsize=(4.6, 5.0), **BACKGROUND)
-    mesh_ = ax.pcolormesh(X * 1e3, Z * 1e3, np.abs(p), shading="nearest", cmap="magma")
-    fig.colorbar(mesh_, ax=ax, label="|p| (Pa)")
-    mark_cap(ax)
+    show_map(fig, ax, X, Z, np.abs(p), PRESSURE, "|p| (Pa)")
+    draw_cap(ax)
+    mark_center(ax)
     ax.set_title("Focused cap, |p| on the xz plane\n+ center of curvature", fontsize=10)
     fig.tight_layout()
     save(fig, "cap_pressure_xz.png")
 
 
-def cap_gorkov_figure(X, Z, U, Fz):
-    fig, (left, right) = plt.subplots(1, 2, figsize=(8.4, 5.0), **BACKGROUND)
-    m = left.pcolormesh(X * 1e3, Z * 1e3, U, shading="nearest", cmap="viridis")
-    fig.colorbar(m, ax=left, label="U (J)")
-    mark_cap(left)
-    left.set_title("Gor'kov potential U", fontsize=10)
-
-    limit = np.nanmax(np.abs(Fz))
-    m = right.pcolormesh(
-        X * 1e3, Z * 1e3, Fz, shading="nearest", cmap="RdBu_r", vmin=-limit, vmax=limit
-    )
-    fig.colorbar(m, ax=right, label="F_z (N)")
-    mark_cap(right)
-    right.set_title("Gor'kov force, z component", fontsize=10)
-
-    fig.suptitle("Focused cap, 1 mm expanded-polystyrene bead", fontsize=11)
-    fig.tight_layout()
-    save(fig, "cap_gorkov_xz.png")
+# --------------------------------------------------------------------------
+# meshes
+# --------------------------------------------------------------------------
 
 
 def spread_sample(surface, coarse):
@@ -197,8 +438,8 @@ def meshes_figure():
     shapes = [
         (
             "Disc (circle)",
-            mesh.circle(PISTON_RADIUS, PISTON_PITCH),
-            mesh.circle(PISTON_RADIUS, PISTON_RADIUS / 2.5),
+            mesh.circle(MESH_DISC_RADIUS, MESH_DISC_PITCH),
+            mesh.circle(MESH_DISC_RADIUS, MESH_DISC_RADIUS / 2.5),
         ),
         (
             "Spherical cap (sphere)",
@@ -243,9 +484,10 @@ def meshes_figure():
 
 def main():
     piston_axis()
-    X, Z, p, U, Fz = cap_plane()
-    cap_pressure_figure(X, Z, p)
-    cap_gorkov_figure(X, Z, U, Fz)
+    piston_plane()
+    reflection_maps()
+    facing_caps_uncoupled()
+    cap_pressure_figure(*cap_plane())
     meshes_figure()
 
 

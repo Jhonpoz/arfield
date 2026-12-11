@@ -24,8 +24,26 @@ Gor'kov potential and force on a small particle. The geometry of the field
 (nodes, beam pattern, trap positions) comes out of the surface itself, with no
 calibration per transducer.
 
+Validated against closed-form and series solutions, with relative errors as
+low as 0.8 %. See [`validation/`](validation/README.md) for every case, mesh
+and error norm, and [Scope and limitations](#scope-and-limitations) for where
+the method fails.
+
 > **Status: alpha (0.x).** The API may still change. See
 > [Scope and limitations](#scope-and-limitations) before relying on a result.
+
+## Contents
+
+- [Installation](#installation)
+- [Two ways to describe a surface](#two-ways-to-describe-a-surface)
+- [Examples](#examples)
+  1. [A flat piston: axis and plane](#1-a-flat-piston-axis-and-plane)
+  2. [Reflection: a piston facing a rigid plate](#2-reflection-a-piston-facing-a-rigid-plate)
+  3. [Two facing transducers without coupling](#3-two-facing-transducers-without-coupling)
+- [More of the API](#more-of-the-api)
+- [Conventions](#conventions)
+- [Validation](#validation)
+- [Scope and limitations](#scope-and-limitations)
 
 ## Installation
 
@@ -41,68 +59,351 @@ pip install -e .
 
 Check it with `pytest -m "not slow"`.
 
-## Quick start
+`arfield` itself needs only NumPy and SciPy. The examples below also use
+matplotlib, which the environment above already includes.
+
+Without conda, in any Python 3.12 or later environment:
+
+```bash
+pip install -e . matplotlib
+```
+
+## Two ways to describe a surface
+
+`arfield` needs four things about a radiating surface, one row per node:
+where the node is, its unit normal into the fluid, a unit tangent, and the
+area the node stands for. Where they come from is up to you.
+
+**With `arfield.mesh`**, for fast and tested prototyping. One call builds the
+nodes on the surface with equal area per node, and places it in space:
+
+```python
+import numpy as np
+
+from arfield import mesh
+
+disc = mesh.circle(5e-3, 0.4e-3)                              # radius, node spacing
+cap = mesh.sphere(30e-3, 0.6e-3, half_angle=np.deg2rad(30))   # focused cap
+plate = mesh.circle(30e-3, 0.4e-3, center=(0, 0, 20e-3), axis=(0, 0, -1))
+```
+
+**With your own arrays**, when the geometry comes from elsewhere: a CAD
+export, a measured profile, another mesher. The solver does not import
+`arfield.mesh`; it takes the four arrays. A square piston built by hand:
+
+<!-- example: examples/02_own_arrays.py -->
+```python
+import numpy as np
+
+import arfield as arf
+
+air = arf.Medium(c=343.0, rho=1.2)
+kf = 2 * np.pi * 40e3 / air.c
+d = 2 * np.pi / kf / 10  # node spacing, lambda / 10
+
+x = np.arange(-5e-3 + d / 2, 5e-3, d)  # cell centers
+X, Y = np.meshgrid(x, x, indexing="ij")
+points = np.column_stack([X.ravel(), Y.ravel(), np.zeros(X.size)])  # (N, 3)
+normals = np.tile([0.0, 0.0, 1.0], (len(points), 1))  # into the fluid
+tangents = np.tile([1.0, 0.0, 0.0], (len(points), 1))  # in the surface
+areas = np.full(len(points), d * d)  # (N,)
+
+# The five steps of the method, written out
+source = arf.Source(points, normals, tangents, areas)  # sources behind the surface
+matrix = arf.compute_euler_gradn_green_TS(
+    source.collocation, source.normals, source.positions, kf, air.c, air.rho
+)
+strengths = arf.solve_strength(matrix, np.full(len(points), 1.0 + 0j))  # v0 = 1 m/s
+
+z = np.linspace(5e-3, 40e-3, 200)
+targets = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
+p = arf.Field(targets, source.positions, kf, air).pressure(strengths)
+```
+
+On a mesh built by hand you assign the tangents yourself: any unit vector in
+the surface, perpendicular to the normal. The choice is not neutral. Each
+collocation point is shifted along its tangent, so the tangents can leave a
+slight asymmetry in the field. The constructors of `arfield.mesh` set them
+azimuthal about the axis of the surface; see the docstrings of `arfield.mesh`
+and of `Source` before choosing yours.
+
+To keep your arrays and still use the short form of the examples below, wrap
+them in a `Mesh`, which checks them (unit normals, perpendicular tangents,
+positive areas) and adds nothing:
+
+<!-- example: examples/02_own_arrays.py -->
+```python
+from arfield import mesh
+
+own = mesh.Mesh(points, normals, tangents, areas)
+rad = arf.Radiator(own, 1.0, kf, air)  # same result as above
+p = rad.field(targets).pressure(rad.strengths)
+```
+
+![Disc, spherical cap and cone meshes](docs/figures/meshes.png)
+
+*Disc, cap and cone meshed on the surface by `arfield.mesh`, with some of
+their normals.*
+
+## Examples
 
 Everything is in SI units. The wavenumber `kf` is always passed explicitly:
 the frequency belongs to your experiment, not to the medium.
 
-### 1. Pressure on the axis of a flat piston
+`Radiator` places the sources and solves for their strengths once.
+`rad.field(points)` returns a `Field` holding the tables for those points;
+pass it the strengths to get each quantity. Points always travel as a flat
+`(M, 3)` array.
 
+Do not evaluate the field closer to a surface than one node spacing: the
+field of a layer of point sources means nothing closer than that.
+
+### 1. A flat piston: axis and plane
+
+The case of Placko and Kundu, Fig. 1.35: a flat circular transducer of 5 mm²
+in water, with the 259 sources the book uses. The text of their Example 1.3.4
+says 1 MHz, but the profile of the figure, with its zeros near the disc, is
+that of 5 MHz, which is the frequency used here. On the axis there is a closed
+form for a piston in a rigid baffle (their Eq. 1.16b), so the two solvers can
+be compared with it. The script below runs as it is and draws both figures.
+
+<!-- example: examples/01_piston_placko.py -->
 ```python
+import matplotlib.pyplot as plt
 import numpy as np
+
 import arfield as arf
 from arfield import mesh
 
-air = arf.Medium(c=343.0, rho=1.2)
-kf = 2 * np.pi * 40e3 / air.c            # 40 kHz in air
-wavelength = 2 * np.pi / kf
+water = arf.Medium(c=1500.0, rho=1000.0)
+kf = 2 * np.pi * 5.0e6 / water.c  # 5 MHz
+wavelength = 2 * np.pi / kf  # 0.3 mm
+area = 5.0e-6  # 5 mm^2
+a = np.sqrt(area / np.pi)  # radius, 1.26 mm
+v0 = 1.0  # normal velocity, m/s
+pitch = np.sqrt(2 * area / (np.sqrt(3) * 259))  # node spacing for 259 nodes
 
-piston = mesh.circle(4.95e-3, wavelength / 20)         # radius, node spacing
-rad = arf.Radiator(piston, 1.0, kf, air)               # v0 = 1 m/s, solved once
+rings = mesh.circle(a, pitch)  # for the solved branch
+spiral = mesh.circle(a, pitch, lattice="vogel")  # for the baffled branch
 
-z = np.linspace(5e-3, 60e-3, 200)
-axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])   # (M, 3)
+# --- on the axis: both solvers against the closed form ---------------------
+z = np.linspace(pitch, 15e-3, 1500)
+axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])  # (M, 3)
 
-p = rad.field(axis).pressure(rad.strengths)            # (M,) complex, in Pa
+exact = (
+    water.rho * water.c * v0 * (np.exp(1j * kf * z) - np.exp(1j * kf * np.hypot(z, a)))
+)
+
+fig, ax = plt.subplots(figsize=(6.4, 3.8))
+ax.plot(z * 1e3, np.abs(exact) / 1e6, color="black", lw=2.5, label="closed form")
+for disc, solver, style in ((rings, "solved", "-"), (spiral, "baffled", "--")):
+    rad = arf.Radiator(disc, v0, kf, water, solver=solver)
+    p = rad.field(axis).pressure(rad.strengths)  # (M,) complex, Pa
+    ax.plot(z * 1e3, np.abs(p) / 1e6, style, lw=1.5, label=f'solver="{solver}"')
+ax.set_xlabel("z (mm)")
+ax.set_ylabel("|p| (MPa)")
+ax.grid(alpha=0.3)
+ax.legend()
+fig.tight_layout()
+
+# --- on the xz plane --------------------------------------------------------
+rad = arf.Radiator(rings, v0, kf, water)  # solver="solved", the default
+
+# An observation grid is a mesh too: a rectangle whose normal is -y lies on
+# the xz plane, and its grid_shape turns per-point results back into a map.
+step = wavelength / 10
+plane = mesh.rectangle(
+    6e-3,  # width, along x
+    15e-3 - pitch,  # height, along z
+    step,
+    step,
+    center=(0, 0, (15e-3 + pitch) / 2),
+    axis=(0, -1, 0),
+)
+p = rad.field(plane.points).pressure(rad.strengths)
+
+X = plane.points[:, 0].reshape(plane.grid_shape)  # (nx, nz)
+Z = plane.points[:, 2].reshape(plane.grid_shape)
+P = np.abs(p).reshape(plane.grid_shape)
+
+fig, ax = plt.subplots(figsize=(3.6, 7.0))
+m = ax.pcolormesh(X * 1e3, Z * 1e3, P / 1e6, shading="nearest", cmap="Greens")
+fig.colorbar(m, ax=ax, label="|p| (MPa)")
+ax.set_xlabel("x (mm)")
+ax.set_ylabel("z (mm)")
+ax.set_aspect("equal")
+fig.tight_layout()
+
+plt.show()
 ```
-
-`Radiator` places the sources and solves for their strengths once.
-`rad.field(points)` returns a `Field` holding the tables for those points;
-pass it the strengths to get each quantity.
 
 ![On-axis pressure of the piston](docs/figures/piston_axis.png)
 
-*On-axis `|p|` of this piston, both solvers against the closed form for a
-baffled piston (Placko and Kundu, Eq. 1.16b).*
+*On-axis `|p|` with 259 sources, against the closed form (Placko and Kundu,
+Eq. 1.16b). The solved branch, on rings, is within 2.7 % of it; the baffled
+branch, on a Vogel spiral, within 5.1 % (relative L2 of `|p|`). 259 sources are
+few for the baffled branch, which assumes a mesh fine enough for the system to
+be nearly diagonal. Each branch is on the lattice that suits it: a Vogel spiral
+for the baffled quadrature, because its nodes sample the distances to the axis
+evenly; rings for the solved branch, where the strengths compensate for that.*
 
-### 2. Pressure, Gor'kov potential and force on a plane
+![Pressure of the piston on the xz plane](docs/figures/piston_plane.png)
 
-Points always travel as a flat `(M, 3)` list. Going from a grid to the list
-and back takes two lines, and the grid must be built with `indexing="ij"`:
+*`|p|` of the same piston on the xz plane, solved branch.*
 
+The two solvers answer different questions. `"solved"` imposes the normal
+velocity on the surface and solves a linear system; every part of the surface
+feels every other, and it holds for any geometry. `"baffled"` assigns each
+element the strength the discretized Rayleigh integral gives it, with no
+interaction. The idea behind it: with a mesh fine enough and sources close
+enough behind the surface, each source dominates the velocity at its own node,
+the matrix of the system is nearly diagonal, and the strengths can be imposed
+instead of solved for. It is valid **only for a surface in a rigid infinite
+baffle**, which is the hypothesis of the closed form above. On a pulsating
+sphere or a deep cone it returns plausible numbers that are wrong by tens of
+percent.
+
+### 2. Reflection: a piston facing a rigid plate
+
+From here on, air at 40 kHz. A reflector is a surface with `v0 = 0`. It
+radiates nothing by itself; solved together with the piston, it reflects.
+`Radiator.from_surfaces` joins the surfaces and solves them as one coupled
+system, so every reflection between them is in the solution:
+
+<!-- example: examples/03_rigid_plate.py -->
 ```python
-from arfield import gorkov
+import numpy as np
 
-x = np.linspace(-10e-3, 10e-3, 81)
-z = np.linspace(5e-3, 40e-3, 141)
-X, Z = np.meshgrid(x, z, indexing="ij")                             # axis 0 = x
-plane = np.stack([X, np.zeros_like(X), Z], axis=-1).reshape(-1, 3)  # grid -> list
+import arfield as arf
+from arfield import gorkov, mesh
 
-f = rad.field(plane)          # one Field: the three quantities share its tables
-A = rad.strengths
-p = f.pressure(A)             # (M,)
-v = f.velocity(A)             # (M, 3)
-dv = f.velocity_gradient(A)   # (M, 3, 3)
+air = arf.Medium(c=343.0, rho=1.2)
+kf = 2 * np.pi * 40e3 / air.c
+wavelength = 2 * np.pi / kf  # 8.575 mm
+pitch = wavelength / 8
+gap = 20e-3
 
-eps = arf.Particle(radius=1e-3, rho=13.8, c_l=900.0, c_t=700.0)  # expanded polystyrene
-U = gorkov.potential(p, v, eps, air)            # (M,) J
-F = gorkov.force(p, v, dv, kf, eps, air)        # (M, 3) N
+piston = mesh.circle(5e-3, pitch)  # at z = 0, facing +z
+# The plate faces the piston: its normal points to -z.
+plate = mesh.circle(30e-3, pitch, center=(0, 0, gap), axis=(0, 0, -1))
 
-U_map = U.reshape(X.shape)                      # list -> grid, shape (nx, nz)
-Fz_map = F[:, 2].reshape(X.shape)
+rad = arf.Radiator.from_surfaces([(piston, 1.0), (plate, 0.0)], kf, air)
 ```
 
-### 3. A focused spherical cap
+Pressure, Gor'kov potential and force come from one `Field`, which shares its
+tables among the three:
+
+<!-- example: examples/03_rigid_plate.py -->
+```python
+# The xz plane between the two, one node spacing away from each
+step = wavelength / 20
+plane = mesh.rectangle(
+    40e-3, gap - 2 * pitch, step, step, center=(0, 0, gap / 2), axis=(0, -1, 0)
+)
+
+f = rad.field(plane.points)
+A = rad.strengths
+p = f.pressure(A)  # (M,)
+v = f.velocity(A)  # (M, 3)
+dv = f.velocity_gradient(A)  # (M, 3, 3)
+
+# A 2 mm bead of expanded polystyrene
+bead = arf.Particle(radius=1e-3, rho=13.8, c_l=900.0, c_t=700.0)
+U = gorkov.potential(p, v, bead, air)  # (M,) J
+F = gorkov.force(p, v, dv, kf, bead, air)  # (M, 3) N
+
+U_map = U.reshape(plane.grid_shape)  # (nx, nz)
+Fz_map = F[:, 2].reshape(plane.grid_shape)
+```
+
+![Pressure, Gor'kov potential and axial force between a piston and a rigid plate](docs/figures/reflection_maps.png)
+
+*`|p|`, Gor'kov potential `U` and force `F_z` on the xz plane between the
+piston (bottom) and the rigid plate (top), for a 2 mm expanded-polystyrene
+bead. The minima of `U` are the traps.*
+
+A finite plate reflects like an infinite wall except near its rim. Against
+the piston and its image, the on-axis error of this case is about 1.4 %
+(`validation/test_rigid_plate.py`).
+
+### 3. Two facing transducers without coupling
+
+Coupling is a choice. To leave it out, build one `Radiator` per surface, each
+solved as if the others were not there, and add their fields. Two focused caps
+facing each other across a 60 mm gap, sharing their center of curvature, with
+`air`, `kf`, `wavelength` and `bead` as in example 2:
+
+<!-- example: examples/04_facing_caps_uncoupled.py -->
+```python
+half_angle = np.deg2rad(30)
+pitch = wavelength / 10
+
+# A cap around +z and its mirror image, sharing the center of curvature
+top = mesh.sphere(30e-3, pitch, half_angle=half_angle)
+bottom = mesh.sphere(30e-3, pitch, half_angle=half_angle, axis=(0, 0, -1))
+
+rad_top = arf.Radiator(top, 1.0, kf, air)
+rad_bottom = arf.Radiator(bottom, 1.0, kf, air)
+
+# The xz plane around the common center
+step = wavelength / 20
+plane = mesh.rectangle(30e-3, 40e-3, step, step, center=(0, 0, 0), axis=(0, -1, 0))
+
+# Add the fields of the two radiators, then take Gor'kov once, on the sums
+f_top = rad_top.field(plane.points)
+f_bottom = rad_bottom.field(plane.points)
+p = f_top.pressure(rad_top.strengths) + f_bottom.pressure(rad_bottom.strengths)
+v = f_top.velocity(rad_top.strengths) + f_bottom.velocity(rad_bottom.strengths)
+dv = f_top.velocity_gradient(rad_top.strengths) + f_bottom.velocity_gradient(
+    rad_bottom.strengths
+)
+F = gorkov.force(p, v, dv, kf, bead, air)  # (M, 3) N
+```
+
+A cap's normals point at its center of curvature by default, so the concave
+faces radiate and the two caps face each other.
+
+Add the fields, never the forces. Pressure, velocity and its gradient are
+linear and add; the Gor'kov potential and force are quadratic in them. Add
+`p`, `v` and `dv` of the radiators first, and call `gorkov.potential` and
+`gorkov.force` once on the sums.
+
+![Pressure and axial force between two facing caps, solved without coupling](docs/figures/facing_caps_uncoupled.png)
+
+*The xz plane between the two caps, as the sum of two independent radiators:
+`|p|` on the left half and the Gor'kov force `F_z` on the bead of example 2 on
+the right half. The field is symmetric about the axis, so each half shows all
+of its quantity.*
+
+When to leave the coupling out:
+
+- **The surfaces hardly see each other**: far apart or small against the
+  distance between them, or side by side in the same plane, as in a flat
+  array.
+- **Memory.** The dense matrix takes `16 * N**2` bytes. Two surfaces of `N`
+  nodes each cost twice that solved apart, and four times solved together.
+- **A first look** at a geometry before paying for the coupled system.
+
+The sum does not include the reflections between the surfaces. To include
+them, solve the surfaces together with `Radiator.from_surfaces`, as in
+example 2.
+
+## More of the API
+
+### Surfaces in `arfield.mesh`
+
+Every constructor returns the same `Mesh`, placed with `center` and `axis`.
+Surfaces: `circle` (rings by default; `"vogel"`, `"hex"` or `"rect"` with
+`lattice`), `rectangle` (a grid, with `grid_shape` to reshape per-node
+results), `hex_rectangle`, `sphere` (closed, cap, or a zone with
+`inner_angle`), `cone` (full or truncated, concave by default),
+`surface_of_revolution` for any profile `(rho, z)` turned about an axis,
+including one built from measured points with `profile_from_points`, and
+`plane_from_points` for any flat outline whose nodes and areas you choose.
+Curves, which carry points only and serve to observe: `line`, `arc` and
+`curve_from_points`.
+
+### A single focused cap
 
 `mesh.sphere` with a `half_angle` gives a cap around `+z`, centered on its
 center of curvature. Its normals point at that center by default (those of a
@@ -126,26 +427,6 @@ transducer. That is physics (focal shift), not an error.
 
 *`|p|` of this cap on the xz plane; `+` marks the center of curvature.*
 
-![Gor'kov potential and axial force of the focused cap](docs/figures/cap_gorkov_xz.png)
-
-*Gor'kov potential `U` and force `F_z` of this cap on the same plane, for the
-bead of section 2, computed as in that section.*
-
-Every constructor in `arfield.mesh` returns the same `Mesh`, placed with
-`center` and `axis`. Surfaces: `circle` (rings by default; `"vogel"`, `"hex"`
-or `"rect"` with `lattice`), `rectangle` (a grid, with `grid_shape` to reshape
-per-node results), `hex_rectangle`, `sphere` (closed, cap, or a zone with
-`inner_angle`), `cone` (full or truncated, concave by default),
-`surface_of_revolution` for any profile `(rho, z)` turned about an axis,
-including one built from measured points with `profile_from_points`, and
-`plane_from_points` for any flat outline whose nodes and areas you choose.
-Curves, which carry points only and serve to observe: `line`, `arc` and
-`curve_from_points`.
-
-![Disc, spherical cap and cone meshes](docs/figures/meshes.png)
-
-*Disc, cap and cone meshed on the surface, with some of their normals.*
-
 ### Phase and amplitude per node
 
 `v0` can be a complex array with one value per node, so each part of the
@@ -156,20 +437,6 @@ driven in antiphase:
 v0 = np.where(piston.points[:, 0] > 0, np.exp(1j * np.pi), 1.0)
 rad = arf.Radiator(piston, v0, kf, air)
 ```
-
-### Choosing the solver
-
-```python
-arf.Radiator(piston, 1.0, kf, air)                     # solver="solved", the default
-arf.Radiator(piston, 1.0, kf, air, solver="baffled")   # Rayleigh integral
-```
-
-`"solved"` imposes the normal velocity on the surface and solves a linear
-system; every part of the surface feels every other. It holds for any
-geometry. `"baffled"` assigns each element the strength the discretized
-Rayleigh integral gives it, with no interaction. It is valid **only for a
-surface in a rigid infinite baffle**. On a pulsating sphere or a deep cone it
-returns plausible numbers that are wrong by tens of percent.
 
 ### Before solving: estimate the memory
 
@@ -198,11 +465,15 @@ references, not with itself:
   Eq. 1.16b).
 - Flat piston, far-field directivity against `2 J1(ka sin θ) / (ka sin θ)`.
 - Pulsating sphere against the exact monopole solution.
+- Gor'kov potential and force on the pulsating sphere and on the piston axis,
+  against closed forms.
 - Rigid sphere lit by a point source, against the exact series.
 - Piston facing a rigid plate, against the piston and its image.
 
-Run them with `pytest -m slow validation/ -s`. The Gor'kov module is tested
-against the closed form for a plane standing wave, to machine precision.
+Run them with `pytest validation/ -m slow -s`; they print every table.
+[`validation/README.md`](validation/README.md) lists each case with its mesh,
+reference and error norm. The Gor'kov module is also unit-tested against the
+closed form for a plane standing wave, to machine precision.
 
 ## Scope and limitations
 
@@ -218,9 +489,16 @@ against the closed form for a plane standing wave, to machine precision.
   several active surfaces have no benchmark yet.
 - **An open surface radiates from both faces.** Modeling a rigid housing
   behind it needs coupled surfaces (above).
-- **Accuracy.** The method converges slowly with mesh refinement: expect errors of a
-  few percent on validated cases, and refine until the quantity you need stops
-  changing. Pressure nulls are reproduced in position, not in depth.
+- **Accuracy.** The solved branch has a floor near 2 % in pressure that mesh
+  refinement lowers only slowly: expect errors of a few percent, and refine
+  until the quantity you need stops changing. Pressure nulls are reproduced in
+  position, not in depth.
+- **Closed surfaces have fictitious resonances.** Near an interior resonance
+  of a closed surface the error of the exterior field reaches 7 to 9 % at
+  `λ/16` and grows with mesh refinement (`validation/test_rigid_sphere.py`).
+  No CHIEF or Burton–Miller treatment is implemented. Check `ka` of a closed
+  body against the zeros printed by `validation/test_pulsating_sphere.py`
+  before trusting it.
 - **Gor'kov holds for particles small against the wavelength (`ka << 1`).** A
   2 mm bead at 40 kHz in air has `D/λ ≈ 0.23` against a limit of about 0.15:
   sign and position of the force are right, its magnitude is overestimated.
