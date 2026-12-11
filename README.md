@@ -198,6 +198,8 @@ references, not with itself:
   Eq. 1.16b).
 - Flat piston, far-field directivity against `2 J1(ka sin θ) / (ka sin θ)`.
 - Pulsating sphere against the exact monopole solution.
+- Rigid sphere lit by a point source, against the exact series.
+- Piston facing a rigid plate, against the piston and its image.
 
 Run them with `pytest -m slow validation/ -s`. The Gor'kov module is tested
 against the closed form for a plane standing wave, to machine precision.
@@ -211,10 +213,9 @@ against the closed form for a plane standing wave, to machine precision.
   solved as one coupled system by
   `Radiator.from_surfaces([(mesh_1, v0_1), (mesh_2, v0_2)], kf, medium)`.
   Separate `Radiator` objects do not see each other.
-- **Coupled surfaces are not in the validation suite yet.** The unit tests
-  check the coupled system, but no benchmark compares several surfaces with a
-  reference solution. That includes reflectors and rigid housings, which are
-  surfaces with `v0 = 0`.
+- **Coupled surfaces are validated in one case.** A piston facing a rigid plate
+  (`v0 = 0`) is compared with the piston and its image. Rigid housings and
+  several active surfaces have no benchmark yet.
 - **An open surface radiates from both faces.** Modeling a rigid housing
   behind it needs coupled surfaces (above).
 - **Accuracy.** The method converges slowly with mesh refinement: expect errors of a
