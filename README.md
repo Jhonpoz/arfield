@@ -226,8 +226,20 @@ X = plane.points[:, 0].reshape(plane.grid_shape)  # (nx, nz)
 Z = plane.points[:, 2].reshape(plane.grid_shape)
 P = np.abs(p).reshape(plane.grid_shape)
 
-fig, ax = plt.subplots(figsize=(3.6, 7.0))
-m = ax.pcolormesh(X * 1e3, Z * 1e3, P / 1e6, shading="nearest", cmap="Greens")
+# imshow draws axis 0 as rows and here axis 0 is x: hence the .T. The extent
+# reaches half a step past the edge nodes, so each pixel sits on its node.
+extent = 1e3 * np.array(
+    [X.min() - step / 2, X.max() + step / 2, Z.min() - step / 2, Z.max() + step / 2]
+)
+fig, ax = plt.subplots(figsize=(4.4, 7.0))
+m = ax.imshow(
+    P.T / 1e6,
+    origin="lower",
+    extent=extent,
+    interpolation="bilinear",
+    interpolation_stage="data",  # interpolate the values, not the colors
+    cmap="Greens",
+)
 fig.colorbar(m, ax=ax, label="|p| (MPa)")
 ax.set_xlabel("x (mm)")
 ax.set_ylabel("z (mm)")

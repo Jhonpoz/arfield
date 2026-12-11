@@ -10,10 +10,11 @@ the same figures. The parameters are those of the README examples:
   20 mm, two 30 mm caps with a 30 degree half-angle facing each other, and the
   pressure of the single cap of the section "A single focused cap".
 
-No evaluation point lies closer than one mesh cell to its surface: the field
-of a point-source layer is not meaningful closer than that. Surfaces are drawn
-as solid bodies behind the face that radiates, over points that were never
-evaluated, so the drawing hides none of the field.
+The field of a point-source layer is not meaningful closer than one mesh cell
+to its surface. Surfaces are drawn as solid bodies behind the face that
+radiates. Where a map reaches a surface, as around the single cap, the body
+is widened to cover that strip and the strip sets no color limit; elsewhere
+the grid stays one cell away, so the drawing hides none of the field.
 
 Colors: one map for pressure, one for the potential, and a diverging one for
 the force. The figures in the repository were drawn with the author's own maps,
@@ -29,7 +30,7 @@ from pathlib import Path
 
 import matplotlib
 import numpy as np
-from matplotlib.patches import Rectangle, Wedge
+from matplotlib.patches import Circle, Rectangle, Wedge
 
 import arfield as arf
 from arfield import gorkov, mesh
@@ -54,7 +55,7 @@ def load_colormaps():
 PRESSURE, POTENTIAL, FORCE = load_colormaps()
 
 OUT = Path(__file__).parent
-DPI = 110
+DPI = 300  # publication quality
 BACKGROUND = {"facecolor": "white"}
 SURFACE = {"facecolor": "0.35", "edgecolor": "none", "zorder": 3}
 
@@ -112,9 +113,9 @@ def l2_of_magnitude(p_num, p_ref):
     return np.linalg.norm(np.abs(p_num) - np.abs(p_ref)) / np.linalg.norm(p_ref)
 
 
-def save(fig, name):
+def save(fig, name, dpi=DPI):
     path = OUT / name
-    fig.savefig(path, dpi=DPI, **BACKGROUND)
+    fig.savefig(path, dpi=dpi, **BACKGROUND)
     plt.close(fig)
     print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB")
 
@@ -151,12 +152,39 @@ def xz_plane(width, height, step, z_center):
     return plane.points, X, Z
 
 
-def show_map(fig, ax, X, Z, data, cmap, label, symmetric=False):
-    limits = {}
+def image(ax, X, Z, data, cmap, **limits):
+    """Draw a map on an 'ij' grid, as in the author's scripts.
+
+    ``imshow`` draws axis 0 as rows, and here axis 0 is x: hence the ``.T``.
+    The extent reaches half a step past the first and last nodes, so each
+    pixel is centered on its node. Bilinear interpolation runs on the data,
+    not on the colors. NaN marks points never evaluated; they stay blank.
+    """
+    step_x = X[1, 0] - X[0, 0]
+    step_z = Z[0, 1] - Z[0, 0]
+    extent = [
+        (X[0, 0] - step_x / 2) * 1e3,
+        (X[-1, 0] + step_x / 2) * 1e3,
+        (Z[0, 0] - step_z / 2) * 1e3,
+        (Z[0, -1] + step_z / 2) * 1e3,
+    ]
+    return ax.imshow(
+        np.ma.masked_invalid(data).T,
+        origin="lower",
+        extent=extent,
+        interpolation="bilinear",
+        interpolation_stage="data",
+        cmap=cmap,
+        **limits,
+    )
+
+
+def show_map(fig, ax, X, Z, data, cmap, label, symmetric=False, vmax=None):
+    limits = {} if vmax is None else {"vmax": vmax}
     if symmetric:
         limit = np.nanmax(np.abs(data))
         limits = {"vmin": -limit, "vmax": limit}
-    m = ax.pcolormesh(X * 1e3, Z * 1e3, data, shading="nearest", cmap=cmap, **limits)
+    m = image(ax, X, Z, data, cmap, **limits)
     fig.colorbar(m, ax=ax, label=label)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
@@ -207,8 +235,14 @@ def cap_mask(points, pitch, side=1):
     return near | behind
 
 
-def draw_cap(ax, side=1):
-    """The cap around ``side * z`` as a solid shell behind its concave face."""
+def draw_cap(ax, side=1, cover=0.0):
+    """The cap around ``side * z`` as a solid shell behind its concave face.
+
+    ``cover`` widens the shell by that distance in front of the face, with
+    round ends at the rim: drawn over a field evaluated everywhere, it hides
+    the strip closer than one cell to the surface, where the field of the
+    source layer means nothing, instead of leaving it blank.
+    """
     spread = np.rad2deg(CAP_HALF_ANGLE)
     middle = 90 if side > 0 else 270
     ax.add_patch(
@@ -217,10 +251,16 @@ def draw_cap(ax, side=1):
             (CAP_RADIUS + cap_thickness()) * 1e3,
             middle - spread,
             middle + spread,
-            width=cap_thickness() * 1e3,
+            width=(cap_thickness() + cover) * 1e3,
             **SURFACE,
         )
     )
+    if cover:
+        for end in (-1, 1):
+            rim = CAP_RADIUS * np.array(
+                [end * np.sin(CAP_HALF_ANGLE), side * np.cos(CAP_HALF_ANGLE)]
+            )
+            ax.add_patch(Circle(rim * 1e3, cover * 1e3, **SURFACE))
 
 
 def mark_center(ax):
@@ -337,7 +377,10 @@ def facing_caps_uncoupled():
         for axis in ((0, 0, 1), (0, 0, -1))
     ]
     radiators = [arf.Radiator(cap, 1.0, KF, AIR) for cap in caps]
-    points, X, Z = xz_plane(30e-3, 40e-3, MAP_STEP, 0.0)
+    # An even number of columns puts no node on x = 0: the two halves then
+    # meet there exactly, each half a step past its last node.
+    width = 2 * round(15e-3 / MAP_STEP) * MAP_STEP
+    points, X, Z = xz_plane(width, 40e-3, MAP_STEP, 0.0)
 
     p = np.zeros(len(points), dtype=complex)
     Fz = np.zeros(len(points))
@@ -355,23 +398,23 @@ def facing_caps_uncoupled():
         Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
     print(f"facing caps, N = {len(caps[0])} each")
 
-    left = X <= 0
-    pressure = np.where(left, np.abs(p).reshape(X.shape), np.nan)
-    force = np.where(left, np.nan, Fz.reshape(X.shape))
-    limit = np.nanmax(np.abs(force))
+    pressure = np.abs(p).reshape(X.shape)
+    force = Fz.reshape(X.shape)
+    left = X[:, 0] < 0  # columns of the left half; the right half is the rest
+    limit = np.abs(force[~left]).max()
 
     fig = plt.figure(figsize=(5.0, 7.0), layout="constrained", **BACKGROUND)
     grid = fig.add_gridspec(2, 2, height_ratios=(1, 0.03))
     ax = fig.add_subplot(grid[0, :])
-    mp = ax.pcolormesh(X * 1e3, Z * 1e3, pressure, shading="nearest", cmap=PRESSURE)
-    mf = ax.pcolormesh(
-        X * 1e3, Z * 1e3, force, shading="nearest", cmap=FORCE, vmin=-limit, vmax=limit
-    )
-    for cax, image, label in (
+    # Each half is interpolated on its own data and drawn over its own extent,
+    # then the two are laid side by side, as overlaid axes do in MATLAB.
+    mp = image(ax, X[left], Z[left], pressure[left], PRESSURE)
+    mf = image(ax, X[~left], Z[~left], force[~left], FORCE, vmin=-limit, vmax=limit)
+    for cax, drawn, label in (
         (fig.add_subplot(grid[1, 0]), mp, "|p| (Pa)"),
         (fig.add_subplot(grid[1, 1]), mf, "F_z (N)"),
     ):
-        fig.colorbar(image, cax=cax, orientation="horizontal", label=label)
+        fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
         cax.xaxis.get_offset_text().set_fontsize(8)
         cax.tick_params(labelsize=8)
     for side in (1, -1):
@@ -402,16 +445,18 @@ def cap_plane():
     z = np.arange(-12e-3, 33e-3 + step / 2, step)
     X, Z = np.meshgrid(x, z, indexing="ij")
     plane = np.stack([X, np.zeros_like(X), Z], axis=-1).reshape(-1, 3)
-    plane[cap_mask(plane, CAP_PITCH)] = np.nan
+    # Evaluated everywhere; the points under the drawn cap set no color limit.
+    hidden = cap_mask(plane, CAP_PITCH).reshape(X.shape)
 
     p, _, _ = evaluate(rad, plane)
-    return X, Z, p.reshape(X.shape)
+    return X, Z, p.reshape(X.shape), hidden
 
 
-def cap_pressure_figure(X, Z, p):
+def cap_pressure_figure(X, Z, p, hidden):
     fig, ax = plt.subplots(figsize=(4.6, 5.0), **BACKGROUND)
-    show_map(fig, ax, X, Z, np.abs(p), PRESSURE, "|p| (Pa)")
-    draw_cap(ax)
+    vmax = np.abs(p)[~hidden].max()
+    show_map(fig, ax, X, Z, np.abs(p), PRESSURE, "|p| (Pa)", vmax=vmax)
+    draw_cap(ax, cover=CAP_PITCH)
     mark_center(ax)
     ax.set_title("Focused cap, |p| on the xz plane\n+ center of curvature", fontsize=10)
     fig.tight_layout()
@@ -479,7 +524,9 @@ def meshes_figure():
             label("mm", fontsize=7)
     fig.suptitle("Meshes built on the surface, with some of their normals", fontsize=10)
     fig.tight_layout()
-    save(fig, "meshes.png")
+    # Thousands of points: at 300 dpi the file passes the 500 KB the
+    # pre-commit hook allows.
+    save(fig, "meshes.png", dpi=250)
 
 
 def main():

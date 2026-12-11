@@ -1,5 +1,6 @@
 """Example 2 of the README: a piston facing a rigid plate, solved coupled."""
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 import arfield as arf
@@ -36,3 +37,36 @@ F = gorkov.force(p, v, dv, kf, bead, air)  # (M, 3) N
 
 U_map = U.reshape(plane.grid_shape)  # (nx, nz)
 Fz_map = F[:, 2].reshape(plane.grid_shape)
+
+# --- the base figures, one per quantity -----------------------------------
+# imshow draws axis 0 as rows and here axis 0 is x: hence the .T. The extent
+# reaches half a step past the edge nodes, so each pixel sits on its node.
+X = plane.points[:, 0].reshape(plane.grid_shape)
+Z = plane.points[:, 2].reshape(plane.grid_shape)
+extent = 1e3 * np.array(
+    [X.min() - step / 2, X.max() + step / 2, Z.min() - step / 2, Z.max() + step / 2]
+)
+for data, label, cmap, symmetric in (
+    (np.abs(p), "|p| (Pa)", "Greens", False),
+    (U, "U (J)", "bone", False),
+    (F[:, 2], "F_z (N)", "PuOr_r", True),
+):
+    limit = np.abs(data).max()
+    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    m = ax.imshow(
+        data.reshape(plane.grid_shape).T,
+        origin="lower",
+        extent=extent,
+        interpolation="bilinear",
+        interpolation_stage="data",  # interpolate the values, not the colors
+        cmap=cmap,
+        vmin=-limit if symmetric else None,  # zero at the center of the map
+        vmax=limit if symmetric else None,
+    )
+    fig.colorbar(m, ax=ax, label=label)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    fig.tight_layout()
+
+plt.show()
