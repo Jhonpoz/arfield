@@ -1,10 +1,14 @@
 """Milestone 1 benchmark: pressure on the axis of a flat circular piston.
 
-Reproduces the top-left panel of Fig. 1.35 in Placko and Kundu (2007): a flat
-circular transducer of 5 mm^2 driven at 1 MHz in water, pressure along the
-axis out to 6 mm, DPSM against the closed form of Eq. (1.16b). The book uses
-259 point sources; here the mesh is refined until the numbers stop moving,
-which is the point of the density table below.
+The case of the top-left panel of Fig. 1.35 in Placko and Kundu (2007): a
+flat circular transducer of 5 mm^2 in water, pressure along the axis, DPSM
+against the closed form of Eq. (1.16b). It runs at 1 MHz, out to 6 mm, which
+is what the text of their Example 1.3.4 says; the profile of the figure, with
+four zeros on the axis out to 15 mm, is that of 5 MHz, the frequency the
+README uses. At 1 MHz a/lambda = 0.84 and the axis has no zero, so this file
+does not test the near-field nulls. The comparison is with the closed form,
+not with the book. The book uses 259 point sources; here the mesh is refined
+until the numbers stop moving, which is the point of the density table below.
 
 Three curves, not two. The discretised Rayleigh integral, the solved DPSM
 system and the closed form are plotted together because the disagreement
@@ -23,14 +27,17 @@ closed form there. Comparing both against the same plane
 folds the retreat distance into one of the two errors and hides what the
 other one is doing.
 
-What the solved branch is expected to do is *not* converge to zero. Eq.
-(1.16b) is the field of a piston in a rigid infinite baffle, and a free layer
-of monopoles radiates without one. HALLAZGOS_hito1.md, section 7, records a
-floor of a few per cent that does not move with the mesh and attributes it
-to that difference of boundary condition; the measurements taken to set the
-tolerances below reproduce it (2.3 to 2.6 per cent in L2 from lambda/10 to
-lambda/40, flat). The tolerance is therefore a ceiling on a plateau, not a
-convergence target, and the density table is what shows the plateau.
+What the solved branch is expected to do is *not* converge to zero.
+HALLAZGOS_hito1.md, section 7, records a floor of a few per cent that does
+not move with the mesh; the measurements taken to set the tolerances below
+reproduce it (2.3 to 2.6 per cent in L2 from lambda/10 to lambda/40, flat).
+That section attributed it to the missing baffle. The log book of 8 Dec 2026
+corrects it: the cause is the retreat ``rs``, the layer radiating from
+``z = -rs`` as an implicit baffle behind the surface. Lowering ``alpha`` from
+0.25 to 0.02 takes the near floor from 4.08 to 0.74 per cent at lambda/4,
+while a rigid flange around the piston leaves it at about 2 per cent. The
+tolerance is therefore a ceiling on a plateau, not a convergence target, and
+the density table is what shows the plateau.
 
 Run with ``pytest validation/ -m slow -s``. The ``-s`` is what lets the
 tables reach the terminal; they are the numbers the log book records.

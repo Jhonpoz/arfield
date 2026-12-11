@@ -48,23 +48,31 @@ a benchmark that starts failing is a finding, not a tolerance to move.
 Two floors are expected and asserted as plateaus, not as convergence:
 
 - The solved branch of the flat piston sits 2 to 3 per cent from Eq.
-  (1.16b) at every mesh density. The closed form is for a piston in a rigid
-  baffle and a free layer of monopoles has none; see `HALLAZGOS_hito1.md`,
-  section 7.
+  (1.16b) at every mesh density. The cause is the retreat `rs` of the
+  sources: the layer radiates from `z = -rs`, an implicit baffle behind the
+  surface. Lowering `alpha` from 0.25 to 0.02 takes the near floor from 4.08
+  to 0.74 per cent at lambda/4 (log book, 8 Dec 2026). It is not the
+  missing baffle, as `HALLAZGOS_hito1.md`, section 7, first read it: a rigid
+  flange around the piston, a ring with `v0 = 0`, halves the far error and
+  leaves the near floor at about 2 per cent (log book, 4 Dec 2026).
 - The Rayleigh branch on the pulsating sphere is twice the closed form,
   because `baffled_strength` carries the baffle's factor of two by design.
   The benchmark asserts that it fails.
 
 ## Benchmarks
 
-| File | Milestone | Case | Reference | Asserts |
-|---|---|---|---|---|
-| `test_piston_axis.py` | 1 | flat piston, 5 mm², 1 MHz, water | Eq. (1.16b), Fig. 1.35 | Rayleigh identity on the source plane; solved plateau; error vs mesh table; cond vs alpha |
-| `test_piston_directivity.py` | 1 | same piston, far-field arc at 100 πa²/λ | 2 J₁(ka sinθ) / (ka sinθ) | both branches; null position; error falls with mesh; alpha comparison |
-| `test_pulsating_sphere.py` | C | sphere, a = 382 µm, 5 MHz, water, ka = 8 | radial closed form | modulus, phase, angular spread; Rayleigh at 2×; cond and fictitious resonances printed |
-| `test_gorkov_chain.py` | 5 | pulsating sphere, a = 3 mm, and the 4.95 mm piston axis; 40 kHz, air, EPS bead | closed-form p, p′, p″ of each; Eq. (1.16b) | U and F through mesh, `Radiator`, `Field` and `gorkov`; force direction; error does not grow (sphere, baffled piston, solved piston beyond 6 mm); ceiling on the near floor of the solved piston |
-| `test_rigid_sphere.py` | reflection | rigid sphere, a = 5 mm, lit by a point source at 3a; 40 kHz, air, ka = 3.66 | exact spherical-harmonic series | complex p on two arcs; error falls with mesh; fictitious resonances reach the field, where refining makes it worse |
-| `test_rigid_plate.py` | reflection | 5 mm piston facing a rigid disc at 20 mm; 40 kHz, air | piston and its image, from the package (exception explained in the file) | complex p on the axis; error falls as the plate grows; the reference has v_z = 0 on the wall |
+| File | Milestone | Case | Reference | Norm | Asserts |
+|---|---|---|---|---|---|
+| `test_piston_axis.py` | 1 | flat piston, 5 mm², 1 MHz, water | Eq. (1.16b), Fig. 1.35 | relative L2 of `\|p\|`; also L∞ and AE | Rayleigh identity on the source plane; solved plateau; error vs mesh table; cond vs alpha |
+| `test_piston_directivity.py` | 1 | same piston, far-field arc at 100 πa²/λ | 2 J₁(ka sinθ) / (ka sinθ) | relative L2 of the pattern `\|p\| / max\|p\|` | both branches; null position; error falls with mesh; alpha comparison |
+| `test_pulsating_sphere.py` | C | sphere, a = 382 µm, 5 MHz, water, ka = 8 | radial closed form | relative L2 of `\|p\|`; phase error in degrees | modulus, phase, angular spread; Rayleigh at 2×; cond and fictitious resonances printed |
+| `test_gorkov_chain.py` | 5 | pulsating sphere, a = 3 mm, and the 4.95 mm piston axis; 40 kHz, air, EPS bead | closed-form p, p′, p″ of each; Eq. (1.16b) | `rms(num − ref) / max\|ref\|` | U and F through mesh, `Radiator`, `Field` and `gorkov`; force direction; error does not grow (sphere, baffled piston, solved piston beyond 6 mm); ceiling on the near floor of the solved piston |
+| `test_rigid_sphere.py` | reflection | rigid sphere, a = 5 mm, lit by a point source at 3a; 40 kHz, air, ka = 3.66 | exact spherical-harmonic series | relative L2 of complex `p` | complex p on two arcs; error falls with mesh; fictitious resonances reach the field, where refining makes it worse |
+| `test_rigid_plate.py` | reflection | 5 mm piston facing a rigid disc at 20 mm; 40 kHz, air | piston and its image, from the package (exception explained in the file) | relative L2 of complex `p` | complex p on the axis; error falls as the plate grows; the reference has v_z = 0 on the wall |
+
+The norms differ from file to file, so two figures from different rows are
+not on one scale. A relative L2 of `|p|` ignores phase; one of complex `p`
+does not.
 
 ## Adding one
 
@@ -75,4 +83,5 @@ Two floors are expected and asserted as plateaus, not as convergence:
 - Put the case in named constants at the top, tolerances last, each with the
   measured value that justified it and the date.
 - Print the table the log book will need, and save a figure.
+- State the error norm, and add it to the table above.
 - Add a row to the table above.
