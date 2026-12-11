@@ -205,14 +205,16 @@ against the closed form for a plane standing wave, to machine precision.
 ## Scope and limitations
 
 - **One homogeneous, lossless fluid.** No layered or heterogeneous media.
-- **One mesh per `Radiator`.** Every part of that surface interacts with every
-  other: a concave cap or cone sees itself, and the solved branch accounts for
-  it. Several surfaces (two facing transducers, a reflector, a rigid housing)
-  interact only when they are solved as one system. `Radiator` does not take
-  several meshes yet; today that means concatenating their arrays into one
-  `Source` and assembling with the low-level functions. This works, but it is
-  not yet covered by the validation suite. Separate `Radiator` objects do not
-  see each other.
+- **Surfaces interact only inside one `Radiator`.** Every part of a surface
+  interacts with every other: a concave cap or cone sees itself, and the solved
+  branch accounts for it. Several surfaces, such as two facing transducers, are
+  solved as one coupled system by
+  `Radiator.from_surfaces([(mesh_1, v0_1), (mesh_2, v0_2)], kf, medium)`.
+  Separate `Radiator` objects do not see each other.
+- **Coupled surfaces are not in the validation suite yet.** The unit tests
+  check the coupled system, but no benchmark compares several surfaces with a
+  reference solution. That includes reflectors and rigid housings, which are
+  surfaces with `v0 = 0`.
 - **An open surface radiates from both faces.** Modeling a rigid housing
   behind it needs coupled surfaces (above).
 - **Accuracy.** The method converges slowly with mesh refinement: expect errors of a
@@ -225,8 +227,6 @@ against the closed form for a plane standing wave, to machine precision.
 ## Roadmap
 
 - Radiation forces on finite-size particles.
-- Several surfaces in one `Radiator`: coupled transducers, reflectors and rigid
-  housings.
 - Phase control across several elements, validated against the expected node
   shift, and phase optimization.
 - Lower memory use in assembly, for larger meshes.

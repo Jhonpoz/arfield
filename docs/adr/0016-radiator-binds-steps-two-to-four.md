@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2026-12-05
+Amended by: ADR 0020 (several surfaces, solved coupled)
 
 Related: 0003 (frozen geometry), 0004 (mesh owns the frame; `piston.py`
 deleted), 0008 (assembly lives in `influence`, as functions; supersedes its

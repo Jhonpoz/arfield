@@ -140,3 +140,139 @@ class Radiator:
         ``medium``. Evaluate it with ``strengths``.
         """
         return Field(targets, self.source.positions, self.kf, self.medium)
+
+    @classmethod
+    def from_surfaces(
+        cls,
+        surfaces: list[tuple[Mesh, ArrayLike]],
+        kf: float,
+        medium: Medium,
+        *,
+        solver: str = "solved",
+        alpha: float = 0.25,
+    ) -> Radiator:
+        """One radiator out of several surfaces, solved together.
+
+        The meshes are joined into one, in the order given, so
+        ``solver="solved"`` is coupled: the matrix includes the cross blocks,
+        and each surface sees the others. For the uncoupled solution, build
+        one `Radiator` per surface and add the fields.
+
+        ``solver="baffled"`` ignores the coupling, and holds only if every
+        surface lies in the plane of the same rigid infinite baffle, with the
+        same normal, as in a flat array. It does not hold for surfaces that
+        face each other.
+
+        Parameters
+        ----------
+        surfaces : list of (Mesh, v0) pairs
+            Each surface with its normal velocity, in m/s, peak, complex: a
+            scalar, which extends to every node of that mesh, or one value
+            per node of that mesh.
+        kf : float
+            Wavenumber of the fluid, in rad/m, the same for every surface.
+        medium : Medium
+            The fluid the surfaces radiate into.
+        solver : {"solved", "baffled"}, optional, keyword-only
+            As in `Radiator`. Default ``"solved"``.
+        alpha : float, optional, keyword-only
+            As in `Radiator`, the same for every surface. Default 0.25.
+
+        Returns
+        -------
+        Radiator
+            Its ``mesh``, ``v0`` and ``strengths`` follow the order of
+            ``surfaces``: first the nodes of surface 0, then those of
+            surface 1, and so on. ``mesh.exact_area`` is the sum of their
+            exact areas, or ``None`` if any of them is unknown, and
+            ``mesh.grid_shape`` is always ``None``.
+
+        Raises
+        ------
+        ValueError
+            If ``surfaces`` is empty, ``solver`` is not one of the two names,
+            a mesh is a curve, or a ``v0`` is neither a scalar nor one value
+            per node.
+        TypeError
+            If a mesh is not a `Mesh`.
+
+        Notes
+        -----
+        The error messages name the surface by its index from 0: "surface 1" is
+        ``surfaces[1]``, the second one.
+
+        Examples
+        --------
+        Two pistons facing each other. Each ``v0`` is along the normal of its
+        own mesh, so with equal values both push into the gap at once:
+
+        >>> bottom = mesh.circle(radius, pitch)  # doctest: +SKIP
+        >>> top = mesh.circle(  # doctest: +SKIP
+        ...     radius, pitch, center=(0, 0, gap), axis=(0, 0, -1)
+        ... )
+        >>> rad = Radiator.from_surfaces(  # doctest: +SKIP
+        ...     [(bottom, 0.5), (top, 0.5)], kf, Medium(c=343.0, rho=1.2)
+        ... )
+        >>> p = rad.field(targets).pressure(rad.strengths)  # doctest: +SKIP
+        """
+        # Radiator checks it too, but only once the meshes are joined.
+        if solver not in SOLVERS:
+            raise ValueError(f"solver must be one of {SOLVERS}, got {solver!r}")
+
+        points_list = []
+        normals_list = []
+        tangents_list = []
+        cell_areas_list = []
+        exact_area_list = []
+        v0_list = []
+
+        if not surfaces:
+            raise ValueError("surfaces list is empty")
+
+        for i, (mesh, v0) in enumerate(surfaces):
+            if not isinstance(mesh, Mesh):
+                raise TypeError(
+                    f"mesh from surface {i} must be a Mesh, got {type(mesh).__name__}"
+                )
+            if mesh.normals is None or mesh.tangents is None or mesh.cell_areas is None:
+                raise ValueError(
+                    f"mesh from surface {i} is a curve, which can be observed but "
+                    "cannot radiate"
+                )
+            n = len(mesh)
+            v0 = np.asarray(v0, dtype=np.complex128)
+            if v0.ndim > 1 or v0.size not in (1, n):
+                raise ValueError(
+                    f"v0 from surface {i} must be a scalar or shape ({n},), "
+                    f"got {v0.shape}"
+                )
+            v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+
+            v0_list.append(v0)
+            points_list.append(mesh.points)
+            normals_list.append(mesh.normals)
+            tangents_list.append(mesh.tangents)
+            cell_areas_list.append(mesh.cell_areas)
+            exact_area_list.append(mesh.exact_area)
+
+        if None in exact_area_list:
+            exact_area = None
+        else:
+            exact_area = sum(exact_area_list)
+
+        mesh_coupled = Mesh(
+            np.concatenate(points_list),
+            np.concatenate(normals_list),
+            np.concatenate(tangents_list),
+            np.concatenate(cell_areas_list),
+            exact_area=exact_area,
+        )
+
+        return cls(
+            mesh_coupled,
+            np.concatenate(v0_list),
+            kf,
+            medium,
+            solver=solver,
+            alpha=alpha,
+        )
