@@ -63,6 +63,8 @@ Two floors are expected and asserted as plateaus, not as convergence:
 | `test_piston_directivity.py` | 1 | same piston, far-field arc at 100 πa²/λ | 2 J₁(ka sinθ) / (ka sinθ) | both branches; null position; error falls with mesh; alpha comparison |
 | `test_pulsating_sphere.py` | C | sphere, a = 382 µm, 5 MHz, water, ka = 8 | radial closed form | modulus, phase, angular spread; Rayleigh at 2×; cond and fictitious resonances printed |
 | `test_gorkov_chain.py` | 5 | pulsating sphere, a = 3 mm, and the 4.95 mm piston axis; 40 kHz, air, EPS bead | closed-form p, p′, p″ of each; Eq. (1.16b) | U and F through mesh, `Radiator`, `Field` and `gorkov`; force direction; error does not grow (sphere, baffled piston, solved piston beyond 6 mm); ceiling on the near floor of the solved piston |
+| `test_rigid_sphere.py` | reflection | rigid sphere, a = 5 mm, lit by a point source at 3a; 40 kHz, air, ka = 3.66 | exact spherical-harmonic series | complex p on two arcs; error falls with mesh; fictitious resonances reach the field, where refining makes it worse |
+| `test_rigid_plate.py` | reflection | 5 mm piston facing a rigid disc at 20 mm; 40 kHz, air | piston and its image, from the package (exception explained in the file) | complex p on the axis; error falls as the plate grows; the reference has v_z = 0 on the wall |
 
 ## Adding one
 
