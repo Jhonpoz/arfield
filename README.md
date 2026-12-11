@@ -140,7 +140,9 @@ rad = arf.Radiator(own, 1.0, kf, air)  # same result as above
 p = rad.field(targets).pressure(rad.strengths)
 ```
 
-![Disc, spherical cap and cone meshes](docs/figures/meshes.png)
+<p align="center">
+  <img src="docs/figures/meshes.png" alt="Disc, spherical cap and cone meshes" width="880">
+</p>
 
 *Disc, cap and cone meshed on the surface by `arfield.mesh`, with some of
 their normals.*
@@ -249,7 +251,9 @@ fig.tight_layout()
 plt.show()
 ```
 
-![On-axis pressure of the piston](docs/figures/piston_axis.png)
+<p align="center">
+  <img src="docs/figures/piston_axis.png" alt="On-axis pressure of the piston" width="540">
+</p>
 
 *On-axis `|p|` with 259 sources, against the closed form (Placko and Kundu,
 Eq. 1.16b). The solved branch, on rings, is within 2.7 % of it; the baffled
@@ -259,7 +263,9 @@ be nearly diagonal. Each branch is on the lattice that suits it: a Vogel spiral
 for the baffled quadrature, because its nodes sample the distances to the axis
 evenly; rings for the solved branch, where the strengths compensate for that.*
 
-![Pressure of the piston on the xz plane](docs/figures/piston_plane.png)
+<p align="center">
+  <img src="docs/figures/piston_plane.png" alt="Pressure of the piston on the xz plane" width="370">
+</p>
 
 *`|p|` of the same piston on the xz plane, solved branch.*
 
@@ -328,7 +334,9 @@ U_map = U.reshape(plane.grid_shape)  # (nx, nz)
 Fz_map = F[:, 2].reshape(plane.grid_shape)
 ```
 
-![Pressure, Gor'kov potential and axial force between a piston and a rigid plate](docs/figures/reflection_maps.png)
+<p align="center">
+  <img src="docs/figures/reflection_maps.png" alt="Pressure, Gor'kov potential and axial force between a piston and a rigid plate" width="880">
+</p>
 
 *`|p|`, Gor'kov potential `U` and force `F_z` on the xz plane between the
 piston (bottom) and the rigid plate (top), for a 2 mm expanded-polystyrene
@@ -380,7 +388,9 @@ linear and add; the Gor'kov potential and force are quadratic in them. Add
 `p`, `v` and `dv` of the radiators first, and call `gorkov.potential` and
 `gorkov.force` once on the sums.
 
-![Pressure and axial force between two facing caps, solved without coupling](docs/figures/facing_caps_uncoupled.png)
+<p align="center">
+  <img src="docs/figures/facing_caps_uncoupled.png" alt="Pressure and axial force between two facing caps, solved without coupling" width="430">
+</p>
 
 *The xz plane between the two caps, as the sum of two independent radiators:
 `|p|` on the left half and the Gor'kov force `F_z` on the bead of example 2 on
@@ -435,7 +445,9 @@ With a small aperture in wavelengths, the pressure maximum does not sit at
 the center of curvature: for this cap it is about 12.6 mm towards the
 transducer. That is physics (focal shift), not an error.
 
-![Pressure of the focused cap on the xz plane](docs/figures/cap_pressure_xz.png)
+<p align="center">
+  <img src="docs/figures/cap_pressure_xz.png" alt="Pressure of the focused cap on the xz plane" width="390">
+</p>
 
 *`|p|` of this cap on the xz plane; `+` marks the center of curvature.*
 
