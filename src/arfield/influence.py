@@ -7,6 +7,11 @@ from .pairwise import separation, separation_distance
 
 __all__ = ["compute_euler_gradn_green_TS", "compute_grad_green_TSj", "compute_green_TS"]
 
+# Size of the temporaries of one block of rows in
+# `compute_euler_gradn_green_TS`, in bytes. Small against any matrix worth
+# blocking, large enough that the loop over blocks costs nothing.
+_BLOCK_BYTES = 8e6
+
 
 def compute_green_TS(targets: np.ndarray, sources: np.ndarray, kf: float) -> np.ndarray:
     """Pressure contributed by every point source at every target point.
@@ -242,6 +247,3 @@ def compute_euler_gradn_green_TS(
         np.multiply(d_green_dr(r_TS, kf), projection, out=out[block])
         out[block] *= factor
     return out
-
-
-_BLOCK_BYTES = 8e6
