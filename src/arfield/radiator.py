@@ -99,9 +99,15 @@ class Radiator:
 
         n = len(self.mesh)
         v0 = np.asarray(self.v0, dtype=np.complex128)
-        if v0.ndim > 1 or v0.size not in (1, n):
-            raise ValueError(f"v0 must be a scalar or shape ({n},), got {v0.shape}")
-        v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+        if v0.ndim == 2 and v0.shape[0] == n:
+            # Experiment: K right-hand sides, one column per case, one LU.
+            v0 = np.array(v0, dtype=np.complex128)
+        elif v0.ndim > 1 or v0.size not in (1, n):
+            raise ValueError(
+                f"v0 must be a scalar or shape ({n},) or ({n}, K), got {v0.shape}"
+            )
+        else:
+            v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
 
         source = Source(
             self.mesh.points,
@@ -122,8 +128,11 @@ class Radiator:
             )
             strengths = solve_strength(matrix, v0, overwrite=True)
         else:
+            cell_areas = source.cell_areas
+            if v0.ndim == 2:
+                cell_areas = cell_areas[:, None]
             strengths = baffled_strength(
-                v0, source.cell_areas, self.kf, self.medium.c, self.medium.rho
+                v0, cell_areas, self.kf, self.medium.c, self.medium.rho
             )
 
         v0.flags.writeable = False
@@ -241,12 +250,15 @@ class Radiator:
                 )
             n = len(mesh)
             v0 = np.asarray(v0, dtype=np.complex128)
-            if v0.ndim > 1 or v0.size not in (1, n):
+            if not (v0.ndim == 2 and v0.shape[0] == n) and (
+                v0.ndim > 1 or v0.size not in (1, n)
+            ):
                 raise ValueError(
-                    f"v0 from surface {i} must be a scalar or shape ({n},), "
-                    f"got {v0.shape}"
+                    f"v0 from surface {i} must be a scalar or shape ({n},) "
+                    f"or ({n}, K), got {v0.shape}"
                 )
-            v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+            if v0.ndim < 2:
+                v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
 
             v0_list.append(v0)
             points_list.append(mesh.points)
@@ -254,6 +266,17 @@ class Radiator:
             tangents_list.append(mesh.tangents)
             cell_areas_list.append(mesh.cell_areas)
             exact_area_list.append(mesh.exact_area)
+
+        # Experiment: with K columns anywhere, a (n,) velocity holds in every
+        # column, which is what a rigid reflector (v0 = 0) needs.
+        ks = {v.shape[1] for v in v0_list if v.ndim == 2}
+        if len(ks) > 1:
+            raise ValueError(f"every (n, K) v0 must share K, got {sorted(ks)}")
+        if ks:
+            k = ks.pop()
+            v0_list = [
+                v if v.ndim == 2 else np.repeat(v[:, None], k, axis=1) for v in v0_list
+            ]
 
         if None in exact_area_list:
             exact_area = None
