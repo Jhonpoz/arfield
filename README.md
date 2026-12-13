@@ -556,12 +556,24 @@ Mecánica, Universidad del Valle (Cali, Colombia).
 
 ## Use of AI tools
 
-The author designs `arfield`, decides every change, and is responsible for its
-validation and every result. Development is assisted by AI tools (Anthropic's
-Claude, including Claude Code) in writing code, tests and documentation; all of
-it is reviewed by the author. Earlier commits may carry a
-`Co-authored-by: Claude ...` line; later ones do not, and this statement
-covers them. A detailed statement will accompany the first release.
+The author designs `arfield`, wrote its numerical core, decides every change,
+and is responsible for its validation, its performance and every result. The
+package grew out of a single-file implementation of the whole method written
+by the author, which fixed the chain of steps, the array shapes and most of
+the function signatures before any module existed.
+
+Development is assisted by AI tools (Anthropic's Claude, including Claude
+Code), and their part is uneven across the package. `mesh` and `radiator`
+were written mostly by the tool under the author's direction, as were the
+performance and multi-case changes made after v0.3.0. In the rest of the
+package the author wrote the code, and the tool helped with diagnosis and
+numerical experiments, docstrings, part of the tests, design records, review
+and later refactoring. Nothing is merged without the author's review.
+
+Some commits carry a `Co-authored-by: Claude ...` line added by the tool. It
+is not a reliable record of who wrote what and is no longer added; this
+statement applies to the whole repository. A detailed statement will
+accompany the first release.
 
 ## Citing
 
