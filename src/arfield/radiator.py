@@ -12,11 +12,20 @@ from .influence import compute_euler_gradn_green_TS
 from .medium import Medium
 from .mesh import Mesh
 from .solver import baffled_strength, solve_strength
-from .source import Source
+from .source import Source, lattice_factor
 
 __all__ = ["Radiator"]
 
 SOLVERS = ("solved", "baffled")
+
+
+def _xi_factor(xi_factor, lattice: str | None, alpha: float):
+    """The factor `Source` gets: the one given, or the one of the lattice."""
+    if xi_factor is not None:
+        return xi_factor
+    if lattice is None:
+        return 1.0
+    return lattice_factor(alpha, lattice)
 
 
 def _as_v0(v0: ArrayLike, n: int, name: str = "v0") -> np.ndarray:
@@ -83,6 +92,15 @@ class Radiator:
     alpha : float, optional, keyword-only
         Retreat of the sources behind the surface, as a fraction of the
         element size, passed to `Source`. Default 0.25.
+    xi_factor : float or array_like, shape (N,), optional, keyword-only
+        Factor on the collocation offset ``xi``, passed to `Source`. Default
+        1: the one-source rule, on every lattice. ``None`` chooses it from
+        ``mesh.lattice`` by `source.lattice_factor` (0.9728 at
+        ``alpha = 0.25`` on hexagonal, Fibonacci and Vogel meshes; 1 on ring
+        and rectangular ones, and when the mesh has no lattice). Optional
+        because it was measured to help on closed Fibonacci spheres and on
+        fine discs, but to worsen the near field on coarse hexagonal and
+        Vogel discs.
 
     Attributes
     ----------
@@ -97,7 +115,8 @@ class Radiator:
     ValueError
         If ``solver`` is not one of the two names, or ``v0`` is neither a
         scalar nor of shape ``(N,)`` or ``(N, K)``. Both are checked before
-        anything is assembled.
+        anything is assembled. Also, with ``xi_factor=None``, if ``alpha``
+        is above 1 on a mesh whose lattice has a tabulated factor.
 
     Notes
     -----
@@ -123,6 +142,7 @@ class Radiator:
     _: KW_ONLY
     solver: str = "solved"
     alpha: float = 0.25
+    xi_factor: float | ArrayLike | None = 1.0
 
     def __post_init__(self) -> None:
         if self.solver not in SOLVERS:
@@ -137,6 +157,7 @@ class Radiator:
             self.mesh.tangents,
             self.mesh.cell_areas,
             alpha=self.alpha,
+            xi_factor=_xi_factor(self.xi_factor, self.mesh.lattice, self.alpha),
         )
 
         if self.solver == "solved":
@@ -183,6 +204,7 @@ class Radiator:
         *,
         solver: str = "solved",
         alpha: float = 0.25,
+        xi_factor: float | None = 1.0,
     ) -> Radiator:
         """One radiator out of several surfaces, solved together.
 
@@ -212,6 +234,11 @@ class Radiator:
             As in `Radiator`. Default ``"solved"``.
         alpha : float, optional, keyword-only
             As in `Radiator`, the same for every surface. Default 0.25.
+        xi_factor : float, optional, keyword-only
+            As in `Radiator`, default 1. A number applies to every surface.
+            ``None`` gives each surface the factor of its own ``lattice``, so
+            emitters on rings and a reflector on a hexagonal lattice each
+            keep theirs.
 
         Returns
         -------
@@ -299,13 +326,24 @@ class Radiator:
         else:
             exact_area = sum(exact_area_list)
 
+        # One lattice if every surface shares it, else none: the factor is
+        # then carried per node, surface by surface.
+        lattices = {mesh.lattice for mesh, _ in surfaces}
         mesh_coupled = Mesh(
             np.concatenate(points_list),
             np.concatenate(normals_list),
             np.concatenate(tangents_list),
             np.concatenate(cell_areas_list),
             exact_area=exact_area,
+            lattice=lattices.pop() if len(lattices) == 1 else None,
         )
+        if xi_factor is None:
+            xi_factor = np.concatenate(
+                [
+                    np.full(len(mesh), _xi_factor(None, mesh.lattice, alpha))
+                    for mesh, _ in surfaces
+                ]
+            )
 
         return cls(
             mesh_coupled,
@@ -314,4 +352,5 @@ class Radiator:
             medium,
             solver=solver,
             alpha=alpha,
+            xi_factor=xi_factor,
         )

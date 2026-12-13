@@ -57,6 +57,7 @@ import pytest
 
 import arfield as arf
 from arfield import mesh
+from arfield.source import lattice_factor
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  backend must be set first
@@ -160,7 +161,7 @@ def radial_line() -> tuple[np.ndarray, np.ndarray]:
     return targets, np.linalg.norm(targets, axis=1)
 
 
-def sphere_case(density: int, alpha: float = ALPHA) -> dict:
+def sphere_case(density: int, alpha: float = ALPHA, xi_factor: float = 1.0) -> dict:
     surface = mesh.sphere(RADIUS, WAVELENGTH / density, concave=False)
     layer = arf.Source(
         surface.points,
@@ -168,6 +169,7 @@ def sphere_case(density: int, alpha: float = ALPHA) -> dict:
         surface.tangents,
         surface.cell_areas,
         alpha=alpha,
+        xi_factor=xi_factor,
     )
     targets, r = radial_line()
 
@@ -310,3 +312,19 @@ def test_error_against_mesh_density_and_conditioning():
     print(f"\nfictitious resonances of the source layer, ka = {KA:.3f}:")
     for name, zeros in BESSEL_ZEROS.items():
         print(f"  {name}: {zeros}")
+
+
+def test_the_factor_on_xi_by_density():
+    """The solved branch with xi_factor 1, the default, and with the factor of
+    the Fibonacci lattice, `source.lattice_factor`. Printed for the log book.
+    """
+    factor = lattice_factor(ALPHA, "fibonacci")
+    print(f"\npulsating sphere, solved L2 (%), xi_factor 1 and {factor:.4f}")
+    for density in DENSITIES:
+        one = sphere_case(density)
+        auto = sphere_case(density, xi_factor=factor)
+        e1 = error_metrics(one["p_solved"], one["p_ref"])["L_2"]
+        ea = error_metrics(auto["p_solved"], auto["p_ref"])["L_2"]
+        print(
+            f"  lambda/{density:<2d} {one['n']:>5d} {100 * e1:>6.2f} {100 * ea:>6.2f}"
+        )
