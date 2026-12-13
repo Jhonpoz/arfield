@@ -12,24 +12,25 @@ figures are the baseline here).
 
 `tangent_displacement` gives `xi*`, the offset at which the field of a cell's
 own source equals its mean over the disc of the cell's area. The neighbors
-are left out, and they carry about 40 per cent of the mean at
+are left out, and they carry about 40 percent of the mean at
 `alpha = 0.25`. At `xi*` they sit below their own mean, so on a hexagonal
-lattice the boundary condition is imposed 2.9 per cent low
+lattice the boundary condition is imposed 2.9 percent low
 (`xi_deduccion.pdf`). The bias is a plateau: it does not fall with the mesh.
 
 The offset that zeroes it, `xi0 = f * xi*`, has `f = 0.9728` on the infinite
 hexagonal lattice at `alpha = 0.25`. On the other lattices of `arfield`:
 
 - The Fibonacci sphere: the hexagonal factor takes the bias from -1.6 to
-  -0.1 per cent. Measured, not derived.
+  -0.1 percent. Measured, not derived.
 - Rings: integrated over the real cells, the factor follows the aspect ratio
   of the cells, 0.981 to 1.000 at `alpha = 0.25` depending on the mesh. No
   single number.
 - Vogel: no calibration of its own.
 
 Measured on 13 Dec 2026, Ryzen 5 5600X, `OPENBLAS_NUM_THREADS=6`, `main` at
-aeeafbb against the factor applied by lattice at 94c99ff, solved branch,
-`alpha = 0.25`, errors in per cent:
+aeeafbb against the factor applied by lattice, solved branch,
+`alpha = 0.25`, errors in percent. Scripts and outputs are in
+`docs/xi_factor_runs/` (`b5_main.txt`, `b5_branch.txt`, `linf_where.txt`):
 
 | Case | Factor 1 | With factor |
 |---|---|---|
@@ -46,11 +47,12 @@ from 2.44 to 1.38 at lambda/40, but from 1.35 to 3.16 at lambda/10. On
 `vogel` it falls 1.75 to 4 pitches from the surface. On coarse discs the
 near field gets worse with the factor.
 
-On a fictitious resonance, measured at ed0baef: the peak is set by `k a_s`,
+On a fictitious resonance (`docs/xi_factor_runs/peak_probe.py` and
+`resonance_cond.txt`): the peak is set by `k a_s`,
 not by `ka`. With `k a_s` on the first zero of `j_0`, rigid sphere at
-lambda/16, the error goes from 39.2 to 40.4 per cent and `cond` from 60 to
+lambda/16, the error goes from 39.2 to 40.4 percent and `cond` from 60 to
 291. The factor does not remove the resonance, since it does not move
-`a_s`. On the flank, `k a_s = 3.13`, it goes from 28.0 to 10.8 per cent and
+`a_s`. On the flank, `k a_s = 3.13`, it goes from 28.0 to 10.8 percent and
 `cond` from 42 to 76: there the error was mostly the bias of `xi`
 amplified by `cond`.
 
@@ -84,7 +86,7 @@ discs, and an open Fibonacci surface with an edge is not validated.
 - **A factor per node.** `Source` already takes one, so nothing in this
   decision prevents it. No rule to compute it near the edge.
 - **A factor from the mean aspect of the ring cells.** The spread within one
-  mesh is about 2 per cent; no single number.
+  mesh is about 2 percent; no single number.
 - **A flux correction**, imposing the mean velocity over the cell by
   quadrature. Exact for the cell, but each row of the matrix becomes a
   quadrature.
@@ -109,5 +111,5 @@ discs, and an open Fibonacci surface with an edge is not validated.
 - `tangent_displacement` stays as it is: it gives `xi*`. ADR 0004 and 0007
   still describe it correctly.
 
-Written with the assistance of Claude (Anthropic); decided and reviewed by the
+Written with the assistance of Claude (Anthropic); pending review by the
 author.
