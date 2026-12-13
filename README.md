@@ -41,6 +41,7 @@ the method fails.
   2. [Reflection: a piston facing a rigid plate](#2-reflection-a-piston-facing-a-rigid-plate)
   3. [Two facing transducers without coupling](#3-two-facing-transducers-without-coupling)
 - [More of the API](#more-of-the-api)
+  - [Optional features](#optional-features)
 - [Conventions](#conventions)
 - [Validation](#validation)
 - [Scope and limitations](#scope-and-limitations)
@@ -469,6 +470,70 @@ and assembly needs several times that while it runs. Check `len(surface)`
 before you build a `Radiator`. Halving the node spacing multiplies `N` by
 four and the memory by sixteen.
 
+### Optional features
+
+None of these changes what the examples above compute. Each is off unless
+asked for.
+
+**Several velocity cases at once.** `v0` of shape `(N, K)` holds `K` cases,
+one per column. The matrix is factored once, and the strengths and every
+field come back with a `K` axis:
+
+```python
+v0 = np.stack([v_first, v_second, v_third], axis=1)  # (N, 3): three cases
+rad = arf.Radiator(surface, v0, kf, air)  # one factorization for the three
+p = rad.field(points).pressure(rad.strengths)  # (M, 3), a column per case
+```
+
+The cases add like the fields they are: the strengths of a combination with
+weights `w` are `rad.strengths @ w`, as in the closing block of example 4.
+The Gor'kov potential and force are quadratic in the field, so combine the
+columns first and take Gor'kov on the result, never on each column. On a
+sphere of 2309 nodes, 32 cases cost 0.34 s solved together against 10.6 s as
+32 radiators (ADR 0021).
+
+**A correction to the collocation offset.** Each collocation point is offset
+from its source by `xi*`, which makes the field of its own source equal its
+mean over a disc of the cell's area. The neighbors are left out, and on a
+hexagonal lattice
+that imposes the velocity about 2.9 % low at `alpha = 0.25`, a bias that
+does not fall with the mesh. A factor on `xi*`, tabulated by lattice, removes
+it:
+
+```python
+from arfield.source import lattice_factor
+
+lattice_factor(0.25, "hex")  # 0.9728; "fibonacci" and "vogel" take it too
+rad = arf.Radiator(sphere, 1.0, kf, air, xi_factor=None)  # the mesh's lattice
+```
+
+`xi_factor=None` takes the factor of the lattice each mesh was built on, and
+a number applies to every node. Rings and rectangular grids get 1. Measured
+on the benchmarks of `validation/`, solved branch:
+
+- It helps on closed Fibonacci spheres and on fine meshes. Pulsating sphere,
+  1.54 % to 0.20 % at `λ/14`; rigid sphere, 2.12 % to 0.16 % at `λ/32`;
+  piston axis at `λ/40`, 2.83 % to 0.83 % on a hexagonal disc and 2.69 % to
+  1.02 % on a Vogel one.
+- It does not help the near field of discs with a coarse mesh. At `λ/10` the
+  worst error on the piston axis grows from 7.33 % to 8.15 % on a hexagonal
+  disc and from 2.59 % to 4.46 % on a Vogel one.
+- It does not remove fictitious resonances.
+
+By default it is not applied. ADR 0022 gives the figures and the reasons;
+`docs/xi_factor_runs/` holds the runs.
+
+**Solving in place.** On the step-by-step route, `solve_strength` copies the
+matrix before factoring it unless told it may destroy it:
+
+```python
+strengths = arf.solve_strength(matrix, v0, overwrite=True)  # matrix is lost
+```
+
+For a sphere of 7894 nodes, a 1.0 GB matrix, the peak memory of the solve
+falls from 2.05 GB to 1.08 GB, in the same time. `Radiator` always does this,
+since the matrix is its own.
+
 ## Conventions
 
 - Time factor `exp(-i*omega*t)`; Green's function `exp(i*kf*R) / (4*pi*R)`;
@@ -517,12 +582,15 @@ closed form for a plane standing wave, to machine precision.
   refinement lowers only slowly: expect errors of a few percent, and refine
   until the quantity you need stops changing. Pressure nulls are reproduced in
   position, not in depth.
-- **Closed surfaces have fictitious resonances.** Near an interior resonance
-  of a closed surface the error of the exterior field reaches 7 to 9 % at
-  `λ/16` and grows with mesh refinement (`validation/test_rigid_sphere.py`).
-  No CHIEF or Burton–Miller treatment is implemented. Check `ka` of a closed
-  body against the zeros printed by `validation/test_pulsating_sphere.py`
-  before trusting it.
+- **Closed surfaces have fictitious resonances.** The layer of sources fails
+  where `k a_s`, with `a_s` the radius of the layer, falls on a zero of
+  `j_n`. On such a peak the error of the exterior field of a rigid sphere
+  reaches 36 to 53 % at `λ/8` and `λ/16`, and since refining moves the
+  sources closer to the surface, it also moves the peak
+  (`validation/test_rigid_sphere.py`). The optional factor on `xi` does not
+  remove them. No CHIEF or Burton–Miller treatment is implemented. Check `ka`
+  of a closed body against the zeros printed by
+  `validation/test_pulsating_sphere.py` before trusting it.
 - **Gor'kov holds for particles small against the wavelength (`ka << 1`).** A
   2 mm bead at 40 kHz in air has `D/λ ≈ 0.23` against a limit of about 0.15:
   sign and position of the force are right, its magnitude is overestimated.
