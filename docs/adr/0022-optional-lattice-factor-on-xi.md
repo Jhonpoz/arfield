@@ -1,6 +1,6 @@
 # 0022 - An optional factor on `xi`, tabulated by lattice
 
-Status: proposed
+Status: accepted
 Date: 2026-12-13
 
 Related: 0004 (the mesh owns the frame; it describes `xi` as the one-source
@@ -111,5 +111,5 @@ discs, and an open Fibonacci surface with an edge is not validated.
 - `tangent_displacement` stays as it is: it gives `xi*`. ADR 0004 and 0007
   still describe it correctly.
 
-Written with the assistance of Claude (Anthropic); pending review by the
+Written with the assistance of Claude (Anthropic); decided and reviewed by the
 author.
