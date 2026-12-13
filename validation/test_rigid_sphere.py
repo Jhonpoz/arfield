@@ -21,9 +21,14 @@ What to expect:
   Measured here, not explained, and no reason by itself to move the default.
 * **Fictitious resonances reach the field.** On the pulsating sphere they only
   show in ``cond``, because the boundary condition is monopolar. Here it has
-  every mode. The source layer at ``a_s < a`` fails near the zeros of ``j_n(k
-  a_s)``, and refining moves ``k a_s`` up towards ``ka``: with ``ka`` on a zero
-  the finer mesh is the *worse* one. The sweep at the end prints it.
+  every mode. The source layer at ``a_s < a`` fails on the zeros of ``j_n(k
+  a_s)``: the peak is set by ``k a_s``, not by ``ka``, and refining moves it
+  as ``rs`` shrinks. The test at the end measures on the peak itself, with
+  ``xi_factor`` 1 and with the factor of the lattice: ``xi`` does not move
+  ``a_s``, so the factor does not remove the resonance. Until 13 Dec 2026 the
+  test measured at ``ka`` on the zero, on the flank of the peak, where the
+  error grew with the mesh; with the factor it no longer did, because there
+  most of the error was the bias of ``xi`` amplified by ``cond``.
 
 Only the solved branch appears: the Rayleigh branch needs a plane baffle.
 
@@ -68,21 +73,28 @@ THETA = np.linspace(0.0, np.pi, 361)
 
 N_TERMS = 60
 DENSITIES = (8, 16, 32)
+ALPHA = 0.25  # the default of Radiator, which sphere_case uses
 
-# ka of the sweep: on the first zeros of j_0 and j_1, and away from any.
+# Away from any resonance, and the first zeros of j_0 and j_1, where k a_s is
+# put to find the peak.
 KA_REGULAR = (2.0, KA)
-KA_RESONANT = (np.pi, 4.4934)
+ZEROS = (np.pi, 4.4934)
 SWEEP_DENSITIES = (8, 16)
 
 # --------------------------------------------------------------------------
 # tolerances -- provisional, [C]. Measured 11 Dec 2026, alpha 0.25, complex L2
 # in per cent at lambda/8, /16, /32: 3.4 / 2.5 / 2.1 on 1.3 a and 3.5 / 2.6 /
-# 2.3 on 2 a. Sweep, lambda/16, worse arc: 3.4 (ka 2), 7.4 (pi), 8.8-9.1 (4.49).
+# 2.3 on 2 a. Away from resonance, lambda/16, worse arc: 3.4 (ka 2), 2.6
+# (3.66); 1.4 and 0.55 with the factor. On the peak, k a_s on a zero, measured
+# 13 Dec 2026: 36-53 per cent with xi_factor 1 and 36-61 with the
+# factor; cond 52-64 and 146-574, against 4.4-4.8 away from it, a ratio of
+# 10.7 at least (docs/xi_factor_runs/peak_probe.py).
 # --------------------------------------------------------------------------
 
 FINE_TOL = 0.03  # on each arc, finest mesh
-REGULAR_TOL = 0.04  # sweep, away from resonance, lambda/16
-RESONANT_TOL = 0.12  # sweep, on a resonance: a ceiling
+REGULAR_TOL = 0.04  # away from resonance, lambda/16, either factor
+PEAK_FLOOR = 0.25  # on the peak the error stays above this: a floor
+PEAK_COND = 5.0  # cond on the peak over cond away from it: a floor
 SERIES_TOL = 1.0e-10
 
 
@@ -138,12 +150,13 @@ def arc(radius: float) -> np.ndarray:
     )
 
 
-def sphere_case(density: int, a: float = RADIUS) -> dict:
+def sphere_case(density: int, a: float = RADIUS, xi_factor: float | None = 1.0) -> dict:
     d = SOURCE_RATIO * a
     surface = mesh.sphere(a, WAVELENGTH / density)
     gradient = incident_gradient(surface.points, d)
     v_n = -np.sum(gradient * surface.normals, axis=1) / (1j * OMEGA * RHO)
-    radiator = arf.Radiator(surface, v_n, KF, MEDIUM)
+    radiator = arf.Radiator(surface, v_n, KF, MEDIUM, xi_factor=xi_factor)
+    layer = radiator.source
 
     p_ref, p_num = [], []
     for shell in SHELLS:
@@ -156,6 +169,13 @@ def sphere_case(density: int, a: float = RADIUS) -> dict:
         "p_ref": p_ref,
         "p_num": p_num,
         "errors": [relative_l2(p, q) for p, q in zip(p_num, p_ref, strict=True)],
+        "cond": float(
+            np.linalg.cond(
+                arf.compute_euler_gradn_green_TS(
+                    layer.collocation, layer.normals, layer.positions, KF, C, RHO
+                )
+            )
+        ),
     }
 
 
@@ -219,32 +239,68 @@ def test_error_falls_with_the_mesh(density_table):
         assert all(fine < coarse for coarse, fine in pairwise(errors)), (shell, errors)
 
 
-def test_fictitious_resonances_reach_the_field():
-    """Sweep of ka at fixed frequency, regular and resonant sizes.
+def radius_on_zero(zero: float, density: int) -> float:
+    """The sphere radius whose source layer has ``k a_s`` on ``zero``.
 
-    Asserted as it is: on a resonance refining makes the field worse. If a
-    change to the solver removes the resonances this test fails, and that is
-    the moment to rewrite it.
+    ``a_s = a - rs`` and ``rs`` depends on ``a`` through the node count, so a
+    fixed point: ``a = zero / k + rs(a)``. It settles in a few steps.
     """
-    print("\nrigid sphere against ka, complex L2 (%), worse of the two arcs")
-    print(f"{'ka':>6} {'':>8} {'mesh':>9} {'N':>6} {'k a_s':>6} {'L2':>6}")
-    worst: dict[float, list[float]] = {}
-    for ka in sorted(KA_REGULAR + KA_RESONANT):
-        label = "resonant" if ka in KA_RESONANT else "regular"
-        worst[ka] = []
-        for density in SWEEP_DENSITIES:
-            case = sphere_case(density, ka / KF)
-            worst[ka].append(max(case["errors"]))
-            print(
-                f"{ka:>6.3f} {label:>8} lambda/{density:<2d} {case['n']:>6d} "
-                f"{case['ka_s']:>6.3f} {100 * worst[ka][-1]:>6.2f}"
-            )
+    a = zero / KF
+    for _ in range(50):
+        surface = mesh.sphere(a, WAVELENGTH / density)
+        rs = ALPHA * np.sqrt(float(surface.cell_areas.mean()))
+        a_next = zero / KF + rs
+        if abs(a_next - a) <= 1e-12 * a:
+            return a_next
+        a = a_next
+    raise RuntimeError(f"no fixed point for k a_s = {zero}")
 
+
+def test_fictitious_resonances_reach_the_field():
+    """On the peak, ``k a_s`` on a zero of ``j_0`` or ``j_1``, and away from it.
+
+    With ``xi_factor`` 1 and with the factor of the Fibonacci lattice. The
+    peak is where the layer fails, so both factors must show it: ``cond``
+    jumps and the error with it. Away from it both stay under
+    ``REGULAR_TOL``. If a change removes the resonances this test fails, and
+    that is the moment to rewrite it.
+    """
+    factors = {"1": 1.0, "lattice": None}
+    print("\nrigid sphere, complex L2 (%) on the worse arc, and cond")
+    print(
+        f"{'':>8} {'ka':>6} {'mesh':>9} {'N':>6} {'k a_s':>7} "
+        f"{'L2 (1)':>7} {'cond (1)':>9} {'L2':>6} {'cond':>7}"
+    )
+    regular_cond = []
     for ka in KA_REGULAR:
-        assert worst[ka][-1] < REGULAR_TOL, (ka, worst[ka])
-    for ka in KA_RESONANT:
-        assert worst[ka][-1] > worst[ka][0], (ka, worst[ka])
-        assert worst[ka][-1] < RESONANT_TOL, (ka, worst[ka])
+        density = SWEEP_DENSITIES[-1]
+        cases = {k: sphere_case(density, ka / KF, f) for k, f in factors.items()}
+        one, auto = cases["1"], cases["lattice"]
+        print(
+            f"{'regular':>8} {ka:>6.3f} lambda/{density:<2d} {one['n']:>6d} "
+            f"{one['ka_s']:>7.4f} {100 * max(one['errors']):>7.2f} "
+            f"{one['cond']:>9.3g} {100 * max(auto['errors']):>6.2f} "
+            f"{auto['cond']:>7.3g}"
+        )
+        for case in cases.values():
+            assert max(case["errors"]) < REGULAR_TOL, (ka, case["errors"])
+            regular_cond.append(case["cond"])
+
+    for zero in ZEROS:
+        for density in SWEEP_DENSITIES:
+            a = radius_on_zero(zero, density)
+            cases = {k: sphere_case(density, a, f) for k, f in factors.items()}
+            one, auto = cases["1"], cases["lattice"]
+            print(
+                f"{'peak':>8} {KF * a:>6.3f} lambda/{density:<2d} {one['n']:>6d} "
+                f"{one['ka_s']:>7.4f} {100 * max(one['errors']):>7.2f} "
+                f"{one['cond']:>9.3g} {100 * max(auto['errors']):>6.2f} "
+                f"{auto['cond']:>7.3g}"
+            )
+            assert one["ka_s"] == pytest.approx(zero, rel=1e-9)
+            for case in cases.values():
+                assert max(case["errors"]) > PEAK_FLOOR, (zero, density)
+                assert case["cond"] > PEAK_COND * max(regular_cond), (zero, density)
 
 
 def test_rigid_sphere_figure(density_table):
