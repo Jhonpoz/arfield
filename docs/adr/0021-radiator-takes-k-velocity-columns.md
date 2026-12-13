@@ -22,17 +22,19 @@ same sum. Measured on two facing discs and a rigid plate, solved coupled:
 `strengths @ w` matched the direct solve with those phases to 1e-12, and so
 did the velocity built from it.
 
-Measured on a sphere of 2309 nodes, 13 Dec 2026:
+Measured on a sphere of 2309 nodes, 13 Dec 2026, on a Ryzen 5 5600X with
+`OPENBLAS_NUM_THREADS=6`, at 6de95cb (this change on `main`):
 
 | K | one factorization, K columns | K `Radiator`s |
 |---|---|---|
-| 1 | 0.37 s | 0.36 s |
-| 8 | 0.37 s | 2.87 s |
-| 32 | 0.36 s | 11.5 s |
+| 1 | 0.33 s | 0.33 s |
+| 8 | 0.34 s | 2.65 s |
+| 32 | 0.34 s | 10.6 s |
 
 `Field` already evaluates `(N, K)` strengths with one `(M, N)` temporary
-whatever K is (#47, merged): with K = 32 the velocity gradient takes 0.84 s at
-`M = 10000`, against 52 s looping over columns.
+whatever K is (#47). Same machine, threads and commit, `M = 10000`, K = 32:
+the velocity gradient takes 0.84 s against 20.9 s looping over columns, and
+the velocity 0.28 s against 6.8 s, with the same peak (426 and 416 MB).
 
 ## Decision
 
