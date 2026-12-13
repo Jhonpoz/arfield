@@ -556,12 +556,12 @@ Mecánica, Universidad del Valle (Cali, Colombia).
 
 ## Use of AI tools
 
-The author designs and programs `arfield`, and is responsible for its
+The author designs `arfield`, decides every change, and is responsible for its
 validation and every result. Development is assisted by AI tools (Anthropic's
-Claude, including Claude Code). Commits that end with a
-`Co-authored-by: Claude ...` line were made through Claude Code; the line
-records the tool's part in that commit. A detailed statement will accompany
-the first release.
+Claude, including Claude Code) in writing code, tests and documentation; all of
+it is reviewed by the author. Earlier commits may carry a
+`Co-authored-by: Claude ...` line; later ones do not, and this statement
+covers them. A detailed statement will accompany the first release.
 
 ## Citing
 
