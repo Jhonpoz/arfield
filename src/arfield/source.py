@@ -207,8 +207,11 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
     boundary condition at the cell center therefore imposes the peak, not the
     average, and the assembled system asks every source for too little
     strength. Evaluating instead at a point offset by the returned distance,
-    tangentially, reproduces the average over the cell exactly, with a single
-    evaluation and no quadrature.
+    tangentially, reproduces the average of the source's own field over a
+    disc of the cell's area, with a single evaluation and no quadrature. It
+    is exact only for that field on that disc (``xi_deduccion.pdf``, section
+    4.4): the neighboring sources and the real shape of the cell are left
+    out.
 
     The offset ``xi`` is the root of
 

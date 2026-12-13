@@ -568,7 +568,9 @@ were written mostly by the tool under the author's direction, as were the
 performance and multi-case changes made after v0.3.0. In the rest of the
 package the author wrote the code, and the tool helped with diagnosis and
 numerical experiments, docstrings, part of the tests, design records, review
-and later refactoring. Nothing is merged without the author's review.
+and later refactoring. The tool also assists with version control and project
+infrastructure: branches and pull requests, continuous integration and
+packaging configuration. Nothing is merged without the author's review.
 
 Some commits carry a `Co-authored-by: Claude ...` line added by the tool. It
 is not a reliable record of who wrote what and is no longer added; this
