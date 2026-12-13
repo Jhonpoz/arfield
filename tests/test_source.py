@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from arfield import mesh
-from arfield.source import Source, tangent_displacement
+from arfield.source import Source, lattice_factor, tangent_displacement
 
 RADIUS = 4.95e-3
 PITCH = 8.575e-3 / 20.0
@@ -333,3 +333,114 @@ def test_a_curve_cannot_be_a_source_layer():
     curve = mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, 1e-2], 1e-3)
     with pytest.raises(ValueError, match="cannot radiate"):
         Source(curve.points, curve.normals, curve.tangents, curve.cell_areas)
+
+
+# --------------------------------------------------------------------------
+# the lattice factor of xi
+# --------------------------------------------------------------------------
+
+
+def test_default_factor_leaves_every_array_as_the_one_source_rule():
+    """Bit for bit: multiplying by 1.0 is exact, so main's layer is unchanged."""
+    m = disc()
+    area = m.cell_areas[0]
+    layer = Source(m.points, m.normals, m.tangents, area)
+    rs = np.asarray(0.25 * np.sqrt(area))
+    xi = np.asarray(tangent_displacement(rs, area))
+    assert np.array_equal(layer.xi, xi)
+    assert np.array_equal(layer.collocation, m.points + xi[..., None] * m.tangents)
+    assert np.array_equal(layer.positions, m.points - rs[..., None] * m.normals)
+    explicit = Source(m.points, m.normals, m.tangents, area, xi_factor=1.0)
+    for name in ("xi", "collocation", "positions"):
+        assert np.array_equal(getattr(explicit, name), getattr(layer, name))
+
+
+def test_a_scalar_factor_scales_xi_and_moves_only_the_collocation():
+    plain = make_layer()
+    scaled = make_layer(xi_factor=0.9728)
+    assert float(scaled.xi) == pytest.approx(0.9728 * float(plain.xi), rel=1e-15)
+    assert np.array_equal(scaled.positions, plain.positions)
+    assert not np.allclose(scaled.collocation, plain.collocation)
+
+
+def test_a_factor_per_node_scales_each_node():
+    m = disc()
+    factor = np.linspace(0.95, 1.0, len(m))
+    plain = Source(m.points, m.normals, m.tangents, m.cell_areas)
+    scaled = Source(m.points, m.normals, m.tangents, m.cell_areas, xi_factor=factor)
+    assert scaled.xi.shape == (len(m),)
+    assert scaled.xi == pytest.approx(factor * plain.xi, rel=1e-15)
+
+
+@pytest.mark.parametrize(
+    "factor",
+    [np.ones(3), np.ones((1,)), np.ones((2, 2))],
+    ids=["wrong length", "length one", "two axes"],
+)
+def test_a_factor_of_the_wrong_shape_raises(factor):
+    with pytest.raises(ValueError, match="xi_factor must be a scalar or shape"):
+        make_layer(xi_factor=factor)
+
+
+@pytest.mark.parametrize("factor", [0.0, -0.97, np.nan, np.inf])
+def test_a_factor_that_is_not_positive_and_finite_raises(factor):
+    with pytest.raises(ValueError, match="positive and finite"):
+        make_layer(xi_factor=factor)
+
+
+def test_alpha_zero_still_gives_no_offset_with_a_factor():
+    """The alpha = 0 contract holds: zero times the factor is zero."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        layer = make_layer(alpha=0.0, xi_factor=0.97)
+    assert float(layer.xi) == 0.0
+    assert layer.collocation == pytest.approx(layer.points)
+
+
+@pytest.mark.parametrize(
+    ("alpha", "expected"),
+    [
+        (0.05, 0.9945),
+        (0.10, 0.9892),
+        (0.15, 0.9838),
+        (0.20, 0.9783),
+        (0.25, 0.9728),
+        (0.30, 0.9674),
+        (0.35, 0.9622),
+        (0.40, 0.9571),
+        (0.50, 0.9477),
+    ],
+)
+def test_the_hexagonal_factor_is_the_table_of_xi_deduccion(alpha, expected):
+    """Section 6.3 of xi_deduccion.pdf, computed independently of this table."""
+    assert lattice_factor(alpha, "hex") == pytest.approx(expected, abs=5e-5)
+
+
+def test_the_factor_is_one_at_alpha_zero_and_falls_with_alpha():
+    alphas = np.linspace(0.0, 1.0, 81)
+    factors = np.array([lattice_factor(a, "hex") for a in alphas])
+    assert factors[0] == 1.0
+    assert np.all(np.diff(factors) < 0.0)
+    assert factors[-1] == pytest.approx(0.9167, abs=1e-4)
+
+
+@pytest.mark.parametrize("lattice", ["fibonacci", "vogel"])
+def test_fibonacci_and_vogel_take_the_hexagonal_factor(lattice):
+    for alpha in (0.1, 0.25, 0.6):
+        assert lattice_factor(alpha, lattice) == lattice_factor(alpha, "hex")
+
+
+@pytest.mark.parametrize("lattice", ["ring", "rect"])
+def test_ring_and_rect_are_left_at_one(lattice):
+    for alpha in (0.0, 0.25, 1.0, 1.5):
+        assert lattice_factor(alpha, lattice) == 1.0
+
+
+def test_an_unknown_lattice_raises():
+    with pytest.raises(ValueError, match="lattice must be one of"):
+        lattice_factor(0.25, "square")
+
+
+@pytest.mark.parametrize("alpha", [-0.01, 1.01, 2.0])
+def test_alpha_outside_the_table_raises(alpha):
+    with pytest.raises(ValueError, match="pass xi_factor"):
+        lattice_factor(alpha, "hex")
