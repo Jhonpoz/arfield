@@ -210,14 +210,17 @@ class Field:
 
         Parameters
         ----------
-        source_strengths : ndarray, shape (N,)
+        source_strengths : ndarray, shape (N,) or (N, K)
             Complex source strengths in Pa*m, one per source, ordered as
             ``sources``. From `solver.solve_strength`, or assigned directly
             in the discretized Rayleigh branch.
+            K columns are K cases evaluated at once, for instance one per
+            transducer of a phased array; the result gains an axis of K
+            after the target axis.
 
         Returns
         -------
-        ndarray, shape (M,)
+        ndarray, shape (M,) or (M, K)
             Complex128, in Pa. One value per target, in target order.
 
         Notes
@@ -255,13 +258,16 @@ class Field:
 
         Parameters
         ----------
-        source_strengths : ndarray, shape (N,)
+        source_strengths : ndarray, shape (N,) or (N, K)
             Complex source strengths in Pa*m, one per source, ordered as
             ``sources``.
+            K columns are K cases evaluated at once, for instance one per
+            transducer of a phased array; the result gains an axis of K
+            after the target axis.
 
         Returns
         -------
-        ndarray, shape (M, 3)
+        ndarray, shape (M, 3) or (M, K, 3)
             Complex128, in m/s. Cartesian components, in target order.
 
         Raises
@@ -304,9 +310,12 @@ class Field:
         Wiley (2007), chapter 1.
         """
         dgdr, e = self._d_green_dr_TS, self._e_TSj
-        out = np.empty((len(self.targets), 3), dtype=np.complex128)
+        # (M, 3) for strengths (N,), (M, K, 3) for (N, K): the matmul below
+        # gives (M,) or (M, K), and the same line fills either.
+        shape = (len(self.targets), *np.shape(source_strengths)[1:], 3)
+        out = np.empty(shape, dtype=np.complex128)
         for j in range(3):
-            out[:, j] = (dgdr * e[:, :, j]) @ source_strengths
+            out[..., j] = (dgdr * e[:, :, j]) @ source_strengths
         factor = 1 / (1j * self.kf * self.medium.c * self.medium.rho)
         return factor * out
 
@@ -331,13 +340,16 @@ class Field:
 
         Parameters
         ----------
-        source_strengths : ndarray, shape (N,)
+        source_strengths : ndarray, shape (N,) or (N, K)
             Complex source strengths in Pa*m, one per source, ordered as
             ``sources``.
+            K columns are K cases evaluated at once, for instance one per
+            transducer of a phased array; the result gains an axis of K
+            after the target axis.
 
         Returns
         -------
-        ndarray, shape (M, 3, 3)
+        ndarray, shape (M, 3, 3) or (M, K, 3, 3)
             Complex128, in 1/s. Symmetric in the last two axes.
 
         Raises
@@ -379,19 +391,20 @@ class Field:
         Wiley (2007), chapter 1.
         """
         s, e = self._aux_s, self._e_TSj
-        out = np.zeros((len(self.targets), 3, 3), dtype=np.complex128)
+        shape = (len(self.targets), *np.shape(source_strengths)[1:], 3, 3)
+        out = np.zeros(shape, dtype=np.complex128)
         hA = self._aux_h @ source_strengths
         for i in range(3):
-            out[:, i, i] = hA
+            out[..., i, i] = hA
         for i in range(3):
             for j in range(i, 3):
                 w = s * e[:, :, i]
                 w *= e[:, :, j]
-                out[:, i, j] -= w @ source_strengths
+                out[..., i, j] -= w @ source_strengths
                 # Freed before the next product, or two temporaries overlap.
                 del w
                 if j != i:
-                    out[:, j, i] = out[:, i, j]
+                    out[..., j, i] = out[..., i, j]
         factor = 1 / (1j * self.kf * self.medium.c * self.medium.rho)
         return factor * out
 
@@ -410,7 +423,7 @@ def pressure(
     ----------
     targets : ndarray, shape (M, 3)
         Points where the pressure is evaluated, in meters.
-    source_strengths : ndarray, shape (N,)
+    source_strengths : ndarray, shape (N,) or (N, K)
         Complex source strengths in Pa*m, one per source, ordered as
         ``sources``.
     sources : ndarray, shape (N, 3)
@@ -421,7 +434,7 @@ def pressure(
 
     Returns
     -------
-    ndarray, shape (M,)
+    ndarray, shape (M,) or (M, K)
         Complex128, in Pa. One value per target, in target order.
 
     See Also
@@ -449,7 +462,7 @@ def velocity(
     ----------
     targets : ndarray, shape (M, 3)
         Points where the velocity is evaluated, in meters.
-    source_strengths : ndarray, shape (N,)
+    source_strengths : ndarray, shape (N,) or (N, K)
         Complex source strengths in Pa*m, one per source, ordered as
         ``sources``.
     sources : ndarray, shape (N, 3)
@@ -466,7 +479,7 @@ def velocity(
 
     Returns
     -------
-    ndarray, shape (M, 3)
+    ndarray, shape (M, 3) or (M, K, 3)
         Complex128, in m/s. Cartesian components, in target order.
 
     See Also
@@ -495,7 +508,7 @@ def velocity_gradient(
     ----------
     targets : ndarray, shape (M, 3)
         Points where the gradient is evaluated, in meters.
-    source_strengths : ndarray, shape (N,)
+    source_strengths : ndarray, shape (N,) or (N, K)
         Complex source strengths in Pa*m, one per source, ordered as
         ``sources``.
     sources : ndarray, shape (N, 3)
@@ -512,7 +525,7 @@ def velocity_gradient(
 
     Returns
     -------
-    ndarray, shape (M, 3, 3)
+    ndarray, shape (M, 3, 3) or (M, K, 3, 3)
         Complex128, in 1/s. Entry ``[m, i, j]`` is ``d v_j / d x_i``.
 
     See Also
