@@ -11,6 +11,7 @@ import pytest
 
 from arfield import mesh
 from arfield.medium import Medium
+from arfield.mesh import Mesh
 from arfield.radiator import Radiator
 
 AIR = Medium(c=343.0, rho=1.2)
@@ -66,3 +67,48 @@ def test_surfaces_with_different_k_are_refused():
         Radiator.from_surfaces(
             [(DISC, np.ones((len(DISC), 2))), (TOP, np.ones((len(TOP), 3)))], KF, AIR
         )
+
+
+def test_baffled_surfaces_with_k_columns_equal_each_column_alone():
+    """from_surfaces on the baffled route, one column at a time against all."""
+    v0_disc = random_v0(len(DISC), 3)
+    v0_top = random_v0(len(TOP), 3)
+    many = Radiator.from_surfaces(
+        [(DISC, v0_disc), (TOP, v0_top)], KF, AIR, solver="baffled"
+    )
+    for k in range(3):
+        one = Radiator.from_surfaces(
+            [(DISC, v0_disc[:, k]), (TOP, v0_top[:, k])], KF, AIR, solver="baffled"
+        )
+        np.testing.assert_allclose(many.strengths[:, k], one.strengths, rtol=1e-14)
+
+
+def test_baffled_with_as_many_columns_as_nodes():
+    """N == K is where (N, N) * (N,) broadcasts along the wrong axis silently.
+
+    The areas must multiply rows, one per node; along columns the shapes
+    still match and nothing raises, so only the values can catch it. The
+    built-in meshes have equal cells, where rows and columns give the same
+    numbers, so this one gets unequal areas.
+    """
+    n = len(DISC)
+    areas = np.broadcast_to(DISC.cell_areas, n) * np.linspace(0.7, 1.3, n)
+    uneven = Mesh(DISC.points, DISC.normals, DISC.tangents, areas)
+    v0 = random_v0(n, n)
+    many = Radiator(uneven, v0, KF, AIR, solver="baffled")
+    for k in (0, n // 2, n - 1):
+        one = Radiator(uneven, v0[:, k], KF, AIR, solver="baffled")
+        np.testing.assert_allclose(many.strengths[:, k], one.strengths, rtol=1e-14)
+
+
+@pytest.mark.parametrize("solver", ["solved", "baffled"])
+def test_one_column_stays_a_column(solver):
+    v0 = random_v0(len(DISC), 1)
+    rad = Radiator(DISC, v0, KF, AIR, solver=solver)
+    assert rad.strengths.shape == (len(DISC), 1)
+    assert rad.v0.shape == (len(DISC), 1)
+
+
+def test_zero_columns_are_refused():
+    with pytest.raises(ValueError, match=rf"\({len(DISC)}, K\)"):
+        Radiator(DISC, np.ones((len(DISC), 0)), KF, AIR)

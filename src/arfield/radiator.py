@@ -19,6 +19,24 @@ __all__ = ["Radiator"]
 SOLVERS = ("solved", "baffled")
 
 
+def _as_v0(v0: ArrayLike, n: int, name: str = "v0") -> np.ndarray:
+    """``v0`` as a fresh complex128 array of shape ``(n,)`` or ``(n, K)``.
+
+    A scalar extends to every node; ``(n,)`` is one case, ``(n, K)`` is K
+    cases. Anything else raises ``ValueError`` naming the expected shapes
+    and ``name``, instead of a NumPy broadcast error later on. The array
+    passed in is copied, never frozen in place.
+    """
+    v0 = np.asarray(v0, dtype=np.complex128)
+    if v0.ndim == 2 and v0.shape[0] == n and v0.shape[1] > 0:
+        return np.array(v0, dtype=np.complex128)
+    if v0.ndim > 1 or v0.size not in (1, n):
+        raise ValueError(
+            f"{name} must be a scalar or shape ({n},) or ({n}, K), got {v0.shape}"
+        )
+    return np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+
+
 @dataclass(frozen=True, eq=False)
 class Radiator:
     """A surface, its velocity, and the strengths that reproduce it.
@@ -48,11 +66,14 @@ class Radiator:
     ----------
     mesh : Mesh
         The radiating surface, already placed and oriented.
-    v0 : complex or array_like, shape (N,)
+    v0 : complex or array_like, shape (N,) or (N, K)
         Normal velocity of the surface, in m/s, peak, complex. A scalar is
         a uniform piston; an array of one value per mesh node carries the
-        per-element phase of a phased array. Stored as a read-only
-        ``(N,)`` complex128 copy; the array passed in is left untouched.
+        per-element phase of a phased array. ``(N, K)`` is K cases at once,
+        one per column, solved with one factorization: for instance one
+        column per transducer, to combine afterwards with any weights.
+        Stored as a read-only complex128 copy of the same shape; the array
+        passed in is left untouched.
     kf : float
         Wavenumber of the fluid, in rad/m.
     medium : Medium
@@ -67,16 +88,26 @@ class Radiator:
     ----------
     source : Source
         The layer of point sources built from ``mesh`` with ``alpha``.
-    strengths : ndarray, shape (N,)
+    strengths : ndarray, shape (N,) or (N, K)
         Complex128, read-only. Source strengths in Pa*m, one per node, in
-        mesh order.
+        mesh order, with one column per column of ``v0``.
 
     Raises
     ------
     ValueError
         If ``solver`` is not one of the two names, or ``v0`` is neither a
-        scalar nor of shape ``(N,)``. Both are checked before anything is
-        assembled.
+        scalar nor of shape ``(N,)`` or ``(N, K)``. Both are checked before
+        anything is assembled.
+
+    Notes
+    -----
+    With ``(N, K)`` strengths, `Field` returns pressure, velocity and its
+    gradient with an axis of K, and they are linear in the strengths: the
+    field of weights ``w`` is the sum over that axis weighted by ``w``.
+    `gorkov.potential` and `gorkov.force` are not, and do not take the K
+    axis: ``U`` is quadratic in the field, so combine ``p``, ``v`` and
+    ``dv`` with the weights first and pass the combined ``(M,)``,
+    ``(M, 3)`` and ``(M, 3, 3)`` arrays.
 
     Examples
     --------
@@ -97,17 +128,8 @@ class Radiator:
         if self.solver not in SOLVERS:
             raise ValueError(f"solver must be one of {SOLVERS}, got {self.solver!r}")
 
-        n = len(self.mesh)
-        v0 = np.asarray(self.v0, dtype=np.complex128)
-        if v0.ndim == 2 and v0.shape[0] == n:
-            # Experiment: K right-hand sides, one column per case, one LU.
-            v0 = np.array(v0, dtype=np.complex128)
-        elif v0.ndim > 1 or v0.size not in (1, n):
-            raise ValueError(
-                f"v0 must be a scalar or shape ({n},) or ({n}, K), got {v0.shape}"
-            )
-        else:
-            v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+        # (N,) is one case; (N, K) is K cases solved with one factorization.
+        v0 = _as_v0(self.v0, len(self.mesh))
 
         source = Source(
             self.mesh.points,
@@ -128,6 +150,8 @@ class Radiator:
             )
             strengths = solve_strength(matrix, v0, overwrite=True)
         else:
+            # One area per node, along the rows: as a column it multiplies
+            # every case, which a plain (N,) array would not do for (N, K).
             cell_areas = source.cell_areas
             if v0.ndim == 2:
                 cell_areas = cell_areas[:, None]
@@ -176,8 +200,10 @@ class Radiator:
         ----------
         surfaces : list of (Mesh, v0) pairs
             Each surface with its normal velocity, in m/s, peak, complex: a
-            scalar, which extends to every node of that mesh, or one value
-            per node of that mesh.
+            scalar, which extends to every node of that mesh, one value per
+            node of that mesh, or ``(n_i, K)`` for K cases. Every surface
+            given with K columns must share K; a scalar or ``(n_i,)``
+            surface then holds in every column, as a rigid reflector does.
         kf : float
             Wavenumber of the fluid, in rad/m, the same for every surface.
         medium : Medium
@@ -200,8 +226,8 @@ class Radiator:
         ------
         ValueError
             If ``surfaces`` is empty, ``solver`` is not one of the two names,
-            a mesh is a curve, or a ``v0`` is neither a scalar nor one value
-            per node.
+            a mesh is a curve, a ``v0`` is neither a scalar nor one value
+            per node nor ``(n_i, K)``, or two surfaces give different K.
         TypeError
             If a mesh is not a `Mesh`.
 
@@ -248,17 +274,7 @@ class Radiator:
                     f"mesh from surface {i} is a curve, which can be observed but "
                     "cannot radiate"
                 )
-            n = len(mesh)
-            v0 = np.asarray(v0, dtype=np.complex128)
-            if not (v0.ndim == 2 and v0.shape[0] == n) and (
-                v0.ndim > 1 or v0.size not in (1, n)
-            ):
-                raise ValueError(
-                    f"v0 from surface {i} must be a scalar or shape ({n},) "
-                    f"or ({n}, K), got {v0.shape}"
-                )
-            if v0.ndim < 2:
-                v0 = np.array(np.broadcast_to(v0, n), dtype=np.complex128)
+            v0 = _as_v0(v0, len(mesh), f"v0 from surface {i}")
 
             v0_list.append(v0)
             points_list.append(mesh.points)
@@ -267,8 +283,8 @@ class Radiator:
             cell_areas_list.append(mesh.cell_areas)
             exact_area_list.append(mesh.exact_area)
 
-        # Experiment: with K columns anywhere, a (n,) velocity holds in every
-        # column, which is what a rigid reflector (v0 = 0) needs.
+        # With K columns on any surface, a scalar or (n,) velocity holds in
+        # every column: a rigid reflector (v0 = 0) is still for every case.
         ks = {v.shape[1] for v in v0_list if v.ndim == 2}
         if len(ks) > 1:
             raise ValueError(f"every (n, K) v0 must share K, got {sorted(ks)}")

@@ -31,7 +31,7 @@ Measured on a sphere of 2309 nodes, 13 Dec 2026:
 | 32 | 0.36 s | 11.5 s |
 
 `Field` already evaluates `(N, K)` strengths with one `(M, N)` temporary
-whatever K is (#47): with K = 32 the velocity gradient takes 0.84 s at
+whatever K is (#47, merged): with K = 32 the velocity gradient takes 0.84 s at
 `M = 10000`, against 52 s looping over columns.
 
 ## Decision
@@ -51,6 +51,15 @@ baffled route multiplies by the cell areas as a column. ADR 0016's
 `(n_i,)` surface holds in every column, which is what a rigid reflector
 (`v0 = 0`) needs: its effect is in the matrix, not in `v0`.
 
+**One rule, written once.** A private `_as_v0` validates and normalizes
+`v0` for the constructor and for each surface of `from_surfaces`, so the
+two cannot drift apart.
+
+**`gorkov` does not take the K axis.** `p`, `v` and `dv` are linear in the
+strengths and carry K; `U` and the force are quadratic in the field, so
+the caller combines `p`, `v` and `dv` with the weights first. The
+`Radiator` docstring says so.
+
 **The axis of K goes after the node axis.** `(N, K)` in, `(N, K)` out, and
 `Field` puts it after the target axis, `(M, K, 3)`, keeping the component
 axis last (ADR 0002).
@@ -66,15 +75,21 @@ axis last (ADR 0002).
   solve.
 - **A `v0="basis"` shortcut in `from_surfaces`** that writes the one-hot
   columns itself. Easier to write, and the caller cannot misplace an index,
-  but a special value in an array argument. Deferred: it can be added later
-  without breaking `(n_i, K)`.
+  but a special value in an array argument. Rejected by the author in
+  favor of a separate function (deferred, below).
 - **A separate `factor` / `solve` pair of public functions.** The
   step-by-step route already allows it with `scipy.linalg`; `Radiator` is
   the short route and stays one call.
 
 ## Deferred
 
-- **`v0="basis"`**, as above.
+- **A function that builds the basis columns**, one block of ones and
+  zeros per emitter, to pass as the `(n_i, K)` velocities of
+  `from_surfaces`. A separate function, not a special value of `v0`.
+  Decided by the author; not in this change.
+- **Gor'kov with K columns.** Not linear in the field, so it would mean a
+  potential per column (K independent cases), not a combination; nothing
+  calls for it yet.
 - **The node count of each surface on the result** (ADR 0020, deferred
   there too): with basis columns it would also say which column belongs to
   which surface.
@@ -88,8 +103,6 @@ axis last (ADR 0002).
 - The deferred item of ADR 0020, one factorization for N right-hand sides,
   is done for the coupled case. The uncoupled one, identical emitters
   sharing a diagonal block, is still open.
-- The comments marked "Experiment" in `radiator.py` are reworded when this
-  is accepted.
 
 Written with the assistance of Claude (Anthropic); decided and reviewed by the
 author.
