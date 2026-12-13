@@ -384,6 +384,12 @@ def lattice_factor(alpha: float, lattice: str) -> float:
     0.025 and is interpolated with a monotone cubic (PCHIP). At
     ``alpha = 0.25`` it is 0.9728.
 
+    The useful range is the usual one, ``alpha`` from 0.2 to 0.3. Above 0.5
+    the factor is poorly determined: the bias at ``xi*`` is small (-1.27
+    percent at 0.5, -0.075 at 1) and barely moves with ``xi``, so at
+    ``alpha = 1`` the factor, 0.917, shifts ``xi`` by 8 percent to correct
+    almost nothing. It does no harm.
+
     ``"fibonacci"`` takes the hexagonal factor as a measured result, not a
     derived one: on the Fibonacci sphere of `mesh.sphere` at
     ``alpha = 0.25``, where the mean is exact too (``N / a**2``), it takes
@@ -398,8 +404,8 @@ def lattice_factor(alpha: float, lattice: str) -> float:
     the direction of the tangent.
 
     The factor is optional: nothing applies it by default. Measured on 13
-    Dec 2026 at 94c99ff, ``alpha = 0.25``, solved branch, against the
-    closed forms of ``validation/``:
+    Dec 2026, ``alpha = 0.25``, solved branch, against the closed forms of
+    ``validation/``; scripts and outputs in ``docs/xi_factor_runs/``:
 
     - Where it helps. Pulsating sphere, L2 1.75 / 1.70 / 1.54 percent at
       lambda/6, /10, /14 becomes 0.51 / 0.40 / 0.20; rigid sphere at
