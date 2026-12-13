@@ -18,6 +18,8 @@ it should not be, or rebuilt when it is already there, changes no number
 and is invisible to every assertion above.
 """
 
+import tracemalloc
+
 import numpy as np
 import pytest
 
@@ -679,3 +681,54 @@ def test_the_velocity_gradient_has_a_matrix_per_target_and_is_complex():
 
     assert gradient.shape == (9, 3, 3)
     assert gradient.dtype == np.complex128
+
+
+# --------------------------------------------------------------------------
+# several strength vectors at once
+# --------------------------------------------------------------------------
+
+
+def test_each_column_of_strengths_gives_the_field_of_that_column():
+    """(N, K) strengths are K cases; column k must be the (N,) call with it."""
+    targets, _, sources = scene(seed=61)
+    many = np.stack([strengths(len(sources), seed=70 + k) for k in range(4)], axis=1)
+    field = Field(targets, sources, KF, Medium(c=C, rho=RHO))
+    p = field.pressure(many)
+    v = field.velocity(many)
+    dv = field.velocity_gradient(many)
+    assert p.shape == (len(targets), 4)
+    assert v.shape == (len(targets), 4, 3)
+    assert dv.shape == (len(targets), 4, 3, 3)
+    # Not bit for bit: BLAS sums a matrix-matrix product in another order
+    # than a matrix-vector one, so the last bits differ.
+    for k in range(4):
+        one = many[:, k]
+        np.testing.assert_allclose(p[:, k], field.pressure(one), rtol=1e-13)
+        np.testing.assert_allclose(v[:, k], field.velocity(one), rtol=1e-13)
+        np.testing.assert_allclose(dv[:, k], field.velocity_gradient(one), rtol=1e-13)
+
+
+def test_the_peak_does_not_grow_with_the_number_of_columns():
+    """One (M, N) temporary whatever K is; only the (M, K, 3, 3) result grows.
+
+    Building (M, N, K) by broadcasting the strengths against a table would
+    put the peak at K times that temporary, which this threshold refuses.
+    """
+    targets = cloud(400, seed=62, offset=0.09)
+    sources = cloud(300, seed=63)
+    field = Field(targets, sources, KF, Medium(c=C, rho=RHO))
+    field.velocity_gradient(strengths(300, seed=64))  # build the tables first
+
+    def peak(a):
+        tracemalloc.start()
+        try:
+            field.velocity(a)
+            field.velocity_gradient(a)
+            return tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+    one = peak(strengths(300, seed=65))
+    many = np.stack([strengths(300, seed=66 + k) for k in range(16)], axis=1)
+    result = len(targets) * 16 * 9 * 16  # the (M, K, 3, 3) complex output
+    assert peak(many) - result < 1.5 * one
