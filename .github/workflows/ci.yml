@@ -13,12 +13,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: conda-incubator/setup-miniconda@v4
         with:
           environment-file: environment.yml
           miniforge-version: latest
+          conda-remove-defaults: "true"
 
       - name: Install package
         run: pip install -e .
