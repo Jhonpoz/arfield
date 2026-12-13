@@ -269,6 +269,8 @@ class Field:
         -------
         ndarray, shape (M, 3) or (M, K, 3)
             Complex128, in m/s. Cartesian components, in target order.
+            With K = 3 the result is ``(M, 3, 3)``, the shape of one
+            `velocity_gradient`: the shape alone does not say which it is.
 
         Raises
         ------
@@ -285,8 +287,10 @@ class Field:
         ``complex128`` and allocates the very ``(M, N, 3)`` array this route
         exists to avoid. Multiplying first keeps one ``(M, N)`` complex
         temporary, the same the earlier ``einsum("mn,mnj->mj")`` route
-        allocated, and hands the sum to BLAS: 0.22 s against 0.41 s for that
-        ``einsum`` at ``M = 10000``, ``N = 2309``, with the same peak.
+        allocated, and hands the sum to BLAS. At ``M = 10000``, ``N = 2309``,
+        second call, on a Ryzen 5 5600X: 0.21 to 0.24 s against 0.40 to
+        0.41 s for that ``einsum``, with 1, 2, 3 or 6 OpenBLAS threads alike,
+        and the same peak. The gain is the BLAS kernel, not its threads.
 
         For a single source the closed form is
         ``v = p * (i * kf - 1 / R) / (i * omega * rho)`` along the unit
@@ -362,7 +366,9 @@ class Field:
         Each pair allocates one ``(M, N)`` complex temporary, freed before
         the next, the same peak as the three-operand ``einsum`` this replaces
         (``einsum("mn,mni,mnj->mij")``, whose sum over sources ran outside
-        BLAS): 0.66 s against 1.62 s at ``M = 10000``, ``N = 2309``.
+        BLAS). At ``M = 10000``, ``N = 2309``, second call, on a Ryzen 5
+        5600X: 0.65 to 0.67 s against 1.57 to 1.59 s, with 1 to 6 OpenBLAS
+        threads alike.
         ``einsum(..., optimize=True)`` was faster than the plain one but
         allocated the pairwise products in full, 736 MB at ``M = 20000``,
         ``N = 480``, and is not used.
