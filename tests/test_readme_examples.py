@@ -1,9 +1,9 @@
-"""The code of the README is the code of ``examples/``.
+"""The code of the README and of the user guide is the code of ``examples/``.
 
-Every Python block of the README preceded by ``<!-- example: path -->`` must
-appear, line for line and in one piece, in that file. The examples are what
-gets run and linted; this test is what keeps the README from drifting away
-from them without anybody noticing.
+Every Python block of either document preceded by ``<!-- example: path -->``
+must appear, line for line and in one piece, in that file. The examples are
+what gets run and linted; this test is what keeps the documents from drifting
+away from them without anybody noticing.
 """
 
 import re
@@ -15,11 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"<!-- example: (\S+) -->\n```python\n(.*?)```", re.S)
 
 
+DOCUMENTS = ("README.md", "docs/user_guide.md")
+
+
 def blocks():
-    return BLOCK.findall((ROOT / "README.md").read_text(encoding="utf-8"))
+    return [
+        block
+        for document in DOCUMENTS
+        for block in BLOCK.findall((ROOT / document).read_text(encoding="utf-8"))
+    ]
 
 
-def test_the_readme_points_at_every_example():
+def test_the_documents_point_at_every_example():
     named = {path for path, _ in blocks()}
     present = {f"examples/{p.name}" for p in (ROOT / "examples").glob("*.py")}
     assert named == present
