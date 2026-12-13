@@ -1,8 +1,8 @@
-"""Generate the figures of the README.
+"""Generate the figures of the README and the user guide.
 
 Run from anywhere with ``python docs/figures/make_readme_figures.py``. Uses
 only ``arfield``, NumPy and matplotlib; nothing is random, so every run gives
-the same figures. The parameters are those of the README examples:
+the same figures. The parameters are those of the examples of the guide:
 
 * the flat piston of Placko and Kundu, Fig. 1.35: 5 mm^2 in water at 5 MHz,
   with 259 sources, the solved branch on rings and the baffled one on Vogel;
@@ -151,7 +151,7 @@ def evaluate(rad, points, gorkov_too=False):
 
 
 def xz_plane(width, height, step, z_center):
-    """The observation grid of the README: a rectangle whose normal is -y."""
+    """The observation grid of the examples: a rectangle whose normal is -y."""
     plane = mesh.rectangle(
         width, height, step, step, center=(0, 0, z_center), axis=(0, -1, 0)
     )

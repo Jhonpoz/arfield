@@ -1,6 +1,6 @@
 """Two ways to describe a surface: a square piston built from your own arrays.
 
-The code of the README section of that name, in order.
+The code of the user guide section of that name, in order.
 """
 
 import numpy as np

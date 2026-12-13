@@ -1,4 +1,4 @@
-"""Example 2 of the README: a piston facing a rigid plate, solved coupled."""
+"""Example 2 of the user guide: a piston facing a rigid plate, solved coupled."""
 
 import matplotlib.pyplot as plt
 import numpy as np
