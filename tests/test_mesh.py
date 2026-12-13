@@ -655,3 +655,60 @@ def test_curve_from_points_keeps_the_order():
     np.testing.assert_array_equal(mesh.curve_from_points(points).points, points)
     with pytest.raises(ValueError):
         mesh.curve_from_points([[0.0, 0.0]])
+
+
+# --------------------------------------------------------------------------
+# the lattice tag
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (lambda: mesh.circle(5e-3, 1e-3), "ring"),
+        (lambda: mesh.circle(5e-3, 1e-3, lattice="vogel"), "vogel"),
+        (lambda: mesh.circle(5e-3, 1e-3, lattice="hex"), "hex"),
+        (lambda: mesh.circle(5e-3, 1e-3, lattice="rect"), "rect"),
+        (lambda: mesh.rectangle(1e-2, 1e-2, 1e-3, 1e-3), "rect"),
+        (lambda: mesh.hex_rectangle(1e-2, 1e-2, 1e-3), "hex"),
+        (lambda: mesh.sphere(5e-3, 1e-3), "fibonacci"),
+        (lambda: mesh.cone(5e-3, 5e-3, 1e-3), "ring"),
+        (lambda: mesh.line([0, 0, 0], [0, 0, 1e-2], 1e-3), None),
+    ],
+    ids=[
+        "circle",
+        "vogel",
+        "hex",
+        "rect",
+        "rectangle",
+        "hex_rectangle",
+        "sphere",
+        "cone",
+        "line",
+    ],
+)
+def test_each_constructor_tags_its_lattice(build, expected):
+    """And rotated and translated keep it: they go through replace."""
+    m = build()
+    assert m.lattice == expected
+    assert m.rotated(mesh.rotation((1, 0, 0), 0.3)).lattice == expected
+    assert m.translated((1e-3, 0, 0)).lattice == expected
+
+
+def test_a_mesh_built_by_hand_has_no_lattice():
+    disc = mesh.circle(5e-3, 1e-3)
+    m = mesh.Mesh(disc.points, disc.normals, disc.tangents, disc.cell_areas)
+    assert m.lattice is None
+
+
+def test_an_unknown_lattice_is_refused():
+    disc = mesh.circle(5e-3, 1e-3)
+    with pytest.raises(ValueError, match="lattice must be one of"):
+        mesh.Mesh(
+            disc.points, disc.normals, disc.tangents, disc.cell_areas, lattice="square"
+        )
+
+
+def test_a_lattice_on_a_curve_is_refused():
+    with pytest.raises(ValueError, match="lattice means nothing on a curve"):
+        mesh.Mesh(np.zeros((3, 3)) + np.arange(3)[:, None], lattice="hex")

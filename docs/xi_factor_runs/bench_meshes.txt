@@ -1,0 +1,5 @@
+# Output of bench_meshes.py: ring factor on the meshes of the piston bench,
+# 13 Dec 2026 at ed0baef, Ryzen 5 5600X, OPENBLAS_NUM_THREADS=6.
+lambda/10: R/pitch=8.41 N=256 inner=149 aspect=1.105 f=1.0004 b*=+0.036%
+lambda/20: R/pitch=16.82 N=1027 inner=817 aspect=0.953 f=0.9795 b*=-2.158%
+lambda/40: R/pitch=33.64 N=4106 inner=3670 aspect=0.974 f=0.9822 b*=-1.831%

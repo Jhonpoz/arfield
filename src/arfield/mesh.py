@@ -103,6 +103,8 @@ _ATOL_ORTHOGONAL = 1e-9
 _TABLE_SAMPLES = 20_001
 
 _LATTICES = ("ring", "vogel", "hex", "rect")
+# What Mesh.lattice may hold: the lattices of circle, and the spiral of sphere.
+_MESH_LATTICES = (*_LATTICES, "fibonacci")
 
 
 # --------------------------------------------------------------------------
@@ -145,6 +147,13 @@ class Mesh:
         ``(n1, n2)`` with ``n1 * n2 == K`` when the nodes form a grid, so that
         a per-node quantity ``q`` comes back as ``q.reshape(*grid_shape)``.
         ``None`` otherwise.
+    lattice : {"ring", "vogel", "hex", "rect", "fibonacci"}, optional
+        How the nodes were laid out: the ``lattice`` of `circle`, ``"rect"``
+        for `rectangle`, ``"hex"`` for `hex_rectangle`, ``"fibonacci"`` for
+        `sphere`, ``"ring"`` for `cone` and `surface_of_revolution`. ``None``
+        on a curve and for nodes given by hand, as in `plane_from_points`.
+        `Radiator` reads it to choose the factor on ``xi``
+        (`source.lattice_factor`).
 
     Raises
     ------
@@ -152,8 +161,9 @@ class Mesh:
         If any shape is wrong; if only some of ``normals``, ``tangents`` and
         ``cell_areas`` are given, since a surface needs all three and a curve
         none; if a normal or a tangent is not unit length, or a tangent is
-        not perpendicular to its normal; if an area is not positive; or if
-        ``grid_shape`` does not multiply to ``K``.
+        not perpendicular to its normal; if an area is not positive; if
+        ``grid_shape`` does not multiply to ``K``; or if ``lattice`` is not
+        one of the names, or is given on a curve.
     """
 
     points: np.ndarray
@@ -162,6 +172,7 @@ class Mesh:
     cell_areas: np.ndarray | None = None
     exact_area: float | None = None
     grid_shape: tuple[int, int] | None = None
+    lattice: str | None = None
 
     def __post_init__(self) -> None:
         # np.array copies, so the mesh never shares memory with the caller and
@@ -225,6 +236,15 @@ class Mesh:
                 raise ValueError(f"grid_shape {grid_shape} does not match {k} points")
             grid_shape = (n_1, n_2)
 
+        lattice = self.lattice
+        if lattice is not None:
+            if not is_surface:
+                raise ValueError("lattice means nothing on a curve; leave it None")
+            if lattice not in _MESH_LATTICES:
+                raise ValueError(
+                    f"lattice must be one of {_MESH_LATTICES}, got {lattice!r}"
+                )
+
         for array in (points, normals, tangents, cell_areas):
             if array is not None:
                 array.flags.writeable = False
@@ -235,6 +255,7 @@ class Mesh:
         object.__setattr__(self, "cell_areas", cell_areas)
         object.__setattr__(self, "exact_area", exact_area)
         object.__setattr__(self, "grid_shape", grid_shape)
+        object.__setattr__(self, "lattice", lattice)
 
     def __len__(self) -> int:
         return self.points.shape[0]
@@ -368,6 +389,7 @@ def _surface(
     center: ArrayLike | None,
     axis: ArrayLike | None,
     grid_shape: tuple[int, int] | None = None,
+    lattice: str | None = None,
 ) -> Mesh:
     """Build a surface from its canonical points and normals, and place it.
 
@@ -388,6 +410,7 @@ def _surface(
         cell_areas,
         exact_area,
         grid_shape,
+        lattice,
     )
 
 
@@ -754,7 +777,9 @@ def circle(
             dz=np.zeros_like,
         )
         points, normals, _ = _ring_lattice(flat, 0.0, radius, pitch)
-        return _surface(points, normals, area / len(points), area, center, axis)
+        return _surface(
+            points, normals, area / len(points), area, center, axis, lattice="ring"
+        )
 
     if lattice == "vogel":
         n = _count(area, pitch)
@@ -772,7 +797,9 @@ def circle(
         inside = u**2 + v**2 <= (radius * (1.0 + _RTOL)) ** 2
         u, v = u[inside], v[inside]
     points = np.column_stack([u, v, np.zeros_like(u)])
-    return _surface(points, _flat_normals(len(u)), cell, area, center, axis)
+    return _surface(
+        points, _flat_normals(len(u)), cell, area, center, axis, lattice=lattice
+    )
 
 
 def rectangle(
@@ -804,7 +831,14 @@ def rectangle(
     u, v, shape = _rect_lattice(0.5 * width, 0.5 * height, du, dv)
     points = np.column_stack([u, v, np.zeros_like(u)])
     return _surface(
-        points, _flat_normals(len(u)), du * dv, width * height, center, axis, shape
+        points,
+        _flat_normals(len(u)),
+        du * dv,
+        width * height,
+        center,
+        axis,
+        shape,
+        lattice="rect",
     )
 
 
@@ -840,6 +874,7 @@ def hex_rectangle(
         width * height,
         center,
         axis,
+        lattice="hex",
     )
 
 
@@ -960,7 +995,9 @@ def sphere(
     angle = index * _GOLDEN_ANGLE
     unit = np.stack([rho * np.cos(angle), rho * np.sin(angle), z], axis=1)
     normals = -unit if concave else unit
-    return _surface(radius * unit, normals, area / n, area, center, axis)
+    return _surface(
+        radius * unit, normals, area / n, area, center, axis, lattice="fibonacci"
+    )
 
 
 def cone(
@@ -1029,7 +1066,9 @@ def cone(
     # the axis: the convex face.
     if concave:
         normals = -normals
-    return _surface(points, normals, area / len(points), area, center, axis)
+    return _surface(
+        points, normals, area / len(points), area, center, axis, lattice="ring"
+    )
 
 
 def surface_of_revolution(
@@ -1078,7 +1117,9 @@ def surface_of_revolution(
     points, normals, area = _ring_lattice(profile, t_start, t_end, pitch)
     if not outward:
         normals = -normals
-    return _surface(points, normals, area / len(points), area, center, axis)
+    return _surface(
+        points, normals, area / len(points), area, center, axis, lattice="ring"
+    )
 
 
 # --------------------------------------------------------------------------

@@ -1,0 +1,8 @@
+# Output of alpha_sensitivity.py, 13 Dec 2026, Ryzen 5 5600X.
+alpha 0.10  bias(xi*) -2.318%  factor 0.9892  xi*/RC 0.441  dbias per +1% xi -2.0735%
+alpha 0.20  bias(xi*) -2.958%  factor 0.9783  xi*/RC 0.537  dbias per +1% xi -1.3067%
+alpha 0.25  bias(xi*) -2.866%  factor 0.9728  xi*/RC 0.567  dbias per +1% xi -1.0086%
+alpha 0.30  bias(xi*) -2.617%  factor 0.9674  xi*/RC 0.590  dbias per +1% xi -0.7669%
+alpha 0.50  bias(xi*) -1.267%  factor 0.9477  xi*/RC 0.645  dbias per +1% xi -0.2302%
+alpha 0.70  bias(xi*) -0.450%  factor 0.9324  xi*/RC 0.669  dbias per +1% xi -0.0628%
+alpha 1.00  bias(xi*) -0.075%  factor 0.9167  xi*/RC 0.686  dbias per +1% xi -0.0084%

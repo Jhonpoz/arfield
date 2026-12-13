@@ -23,7 +23,7 @@ from arfield.influence import compute_euler_gradn_green_TS
 from arfield.medium import Medium
 from arfield.radiator import Radiator
 from arfield.solver import baffled_strength, solve_strength
-from arfield.source import Source
+from arfield.source import Source, lattice_factor
 
 AIR = Medium(c=343.0, rho=1.2)
 KF = 2.0 * np.pi * 40_000.0 / AIR.c
@@ -172,11 +172,13 @@ SMALL = mesh.circle(3e-3, 2e-3, lattice="vogel", center=(0.0, 0.0, GAP))
 
 def joined(*meshes):
     """The joined mesh, built by hand from the public constructor."""
+    lattices = {m.lattice for m in meshes}
     return mesh.Mesh(
         np.concatenate([m.points for m in meshes]),
         np.concatenate([m.normals for m in meshes]),
         np.concatenate([m.tangents for m in meshes]),
         np.concatenate([m.cell_areas for m in meshes]),
+        lattice=lattices.pop() if len(lattices) == 1 else None,
     )
 
 
@@ -347,3 +349,63 @@ def test_an_unknown_solver_raises_before_the_surfaces_are_read():
 def test_from_surfaces_takes_solver_and_alpha_by_keyword_only():
     with pytest.raises(TypeError):
         Radiator.from_surfaces([(DISC, V0)], KF, AIR, "baffled")  # type: ignore[misc]
+
+
+# --------------------------------------------------------------------------
+# the factor on xi
+# --------------------------------------------------------------------------
+
+
+def test_the_default_factor_is_one_on_every_lattice():
+    """Optional: by default the one-source rule, even on a Vogel disc."""
+    layer = Source(DISC.points, DISC.normals, DISC.tangents, DISC.cell_areas)
+    matrix = compute_euler_gradn_green_TS(
+        layer.collocation, layer.normals, layer.positions, KF, AIR.c, AIR.rho
+    )
+    expected = solve_strength(matrix, np.full(len(DISC), V0, dtype=np.complex128))
+    rad = Radiator(DISC, V0, KF, AIR)
+    assert rad.xi_factor == 1.0
+    assert np.array_equal(rad.strengths, expected)
+
+
+def test_none_takes_the_factor_of_the_mesh_lattice():
+    """Vogel takes the hexagonal factor; the layer shows it in xi."""
+    rad = Radiator(DISC, V0, KF, AIR, xi_factor=None)
+    plain = Radiator(DISC, V0, KF, AIR)
+    assert np.array_equal(
+        rad.source.xi, lattice_factor(0.25, "vogel") * plain.source.xi
+    )
+
+
+def test_none_on_a_ring_mesh_or_a_mesh_without_lattice_is_one():
+    ring = mesh.circle(5e-3, 2e-3)
+    by_hand = mesh.Mesh(ring.points, ring.normals, ring.tangents, ring.cell_areas)
+    assert ring.lattice == "ring"
+    assert by_hand.lattice is None
+    for m in (ring, by_hand):
+        auto = Radiator(m, V0, KF, AIR, xi_factor=None)
+        one = Radiator(m, V0, KF, AIR)
+        assert np.array_equal(auto.strengths, one.strengths)
+
+
+def test_none_gives_each_surface_the_factor_of_its_own_lattice():
+    """Emitter on rings, reflector on a hexagonal lattice, joined."""
+    emitter = mesh.circle(5e-3, 2e-3)
+    plate = mesh.circle(8e-3, 2e-3, lattice="hex", center=(0, 0, GAP), axis=(0, 0, -1))
+    surfaces = [(emitter, V0), (plate, 0.0)]
+    rad = Radiator.from_surfaces(surfaces, KF, AIR, xi_factor=None)
+    plain = Radiator.from_surfaces(surfaces, KF, AIR)
+    n = len(emitter)
+    assert rad.mesh.lattice is None
+    assert np.array_equal(rad.source.xi[:n], plain.source.xi[:n])
+    assert np.array_equal(
+        rad.source.xi[n:], lattice_factor(0.25, "hex") * plain.source.xi[n:]
+    )
+
+
+def test_alpha_above_one_with_none_needs_the_factor_by_hand():
+    with pytest.raises(ValueError, match="pass xi_factor"):
+        Radiator(DISC, V0, KF, AIR, alpha=1.2, xi_factor=None)
+    Radiator(DISC, V0, KF, AIR, alpha=1.2)
+    ring = mesh.circle(5e-3, 2e-3)
+    Radiator(ring, V0, KF, AIR, alpha=1.2, xi_factor=None)  # ring: 1, no table

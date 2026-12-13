@@ -58,6 +58,7 @@ import pytest
 
 import arfield as arf
 from arfield import mesh
+from arfield.source import lattice_factor
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  backend must be set first
@@ -157,7 +158,12 @@ def axis_line() -> np.ndarray:
     return mesh.line([0.0, 0.0, 0.0], [0.0, 0.0, Z_MAX], LINE_SPACING).points
 
 
-def three_curves(density: int, alpha: float = ALPHA) -> dict:
+def three_curves(
+    density: int,
+    alpha: float = ALPHA,
+    lattice: str = "ring",
+    xi_factor: float | None = 1.0,
+) -> dict:
     """Closed form, Rayleigh branch and solved branch on one mesh.
 
     The disc is the default of `mesh.circle`, equal-area rings: its cells are
@@ -166,10 +172,20 @@ def three_curves(density: int, alpha: float = ALPHA) -> dict:
     7). A lattice clipped to a circle keeps whole border cells and the
     effective radius jumps with the count. Until 10 Dec 2026 it was a Vogel
     spiral; ADR 0018 gives what changed in the figures below.
+
+    ``xi_factor`` is 1 by default, as in `Radiator`; ``None`` takes the
+    factor of the lattice, 1 on rings.
     """
-    disc = mesh.circle(RADIUS, WAVELENGTH / density)
+    disc = mesh.circle(RADIUS, WAVELENGTH / density, lattice=lattice)
+    if xi_factor is None:
+        xi_factor = lattice_factor(alpha, disc.lattice)
     layer = arf.Source(
-        disc.points, disc.normals, disc.tangents, disc.cell_areas, alpha=alpha
+        disc.points,
+        disc.normals,
+        disc.tangents,
+        disc.cell_areas,
+        alpha=alpha,
+        xi_factor=xi_factor,
     )
     targets = axis_line()
     z = targets[:, 2]
@@ -407,3 +423,30 @@ def test_conditioning_against_alpha():
 
     assert all(later > earlier for earlier, later in pairwise(conds))
     assert conds[ALPHAS.index(ALPHA)] < COND_TOL
+
+
+def test_solved_floor_by_lattice():
+    """The solved branch on rings, hex and Vogel, with and without the factor.
+
+    ``xi_factor = 1`` is the one-source rule, bit for bit the route before
+    the factor existed; ``lattice`` takes `source.lattice_factor` (1 on rings,
+    the hexagonal factor on hex and Vogel). Printed for the log book; the
+    floors asserted above stay on the default rings.
+    """
+    print(f"\nsolved branch by lattice, alpha = {ALPHA}, per cent")
+    print(
+        f"{'lattice':>7} {'mesh':>9} {'N':>6} {'factor':>7} "
+        f"{'L2 (1)':>8} {'Linf (1)':>9} {'L2':>7} {'Linf':>7}"
+    )
+    for lattice in ("ring", "hex", "vogel"):
+        for density in DENSITIES:
+            one = three_curves(density, lattice=lattice)
+            auto = three_curves(density, lattice=lattice, xi_factor=None)
+            e1 = error_metrics(one["p_solved"], one["p_ref"])
+            ea = error_metrics(auto["p_solved"], auto["p_ref"])
+            factor = lattice_factor(ALPHA, lattice)
+            print(
+                f"{lattice:>7} lambda/{density:<2d} {one['n']:>6d} {factor:>7.4f} "
+                f"{100 * e1['L_2']:>8.2f} {100 * e1['L_inf']:>9.2f} "
+                f"{100 * ea['L_2']:>7.2f} {100 * ea['L_inf']:>7.2f}"
+            )
