@@ -90,5 +90,6 @@ axis last (ADR 0002).
   sharing a diagonal block, is still open.
 - The comments marked "Experiment" in `radiator.py` are reworded when this
   is accepted.
-- Proposed by the author; code, tests and this record by Claude
-  (Opus 5.5), pending review by the author.
+
+Written with the assistance of Claude (Anthropic); decided and reviewed by the
+author.
