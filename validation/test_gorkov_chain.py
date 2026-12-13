@@ -98,7 +98,7 @@ pytestmark = pytest.mark.slow
 FIGURES = Path(__file__).parent / "figures"
 
 # --------------------------------------------------------------------------
-# the case: air at 40 kHz and the bead of the README
+# the case: air at 40 kHz and the bead of the user guide
 # --------------------------------------------------------------------------
 
 C = 343.0
@@ -115,7 +115,7 @@ BEAD = arf.Particle(radius=1e-3, rho=13.8, c_l=900.0, c_t=700.0)
 # Sphere: ka = 2.2, well below the first interior resonance of the source
 # layer at k a_s = pi, at about 2800 nodes on the finest mesh.
 SPHERE_RADIUS = 3.0e-3
-# Piston: the one of the README.
+# Piston: the one of the user guide.
 PISTON_RADIUS = 4.95e-3
 
 DENSITIES = (10, 20, 40)  # nodes per wavelength; the finest is the benchmark

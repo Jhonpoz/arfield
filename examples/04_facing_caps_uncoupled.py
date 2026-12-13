@@ -1,4 +1,4 @@
-"""Example 3 of the README: two facing caps, without coupling."""
+"""Example 3 of the user guide: two facing caps, without coupling."""
 
 import matplotlib.pyplot as plt
 import numpy as np

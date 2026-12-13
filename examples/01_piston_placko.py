@@ -1,4 +1,4 @@
-"""Example 1 of the README: a flat piston in water, on the axis and on a plane.
+"""Example 1 of the user guide: a flat piston in water, on the axis and on a plane.
 
 The case of Placko and Kundu (2007), Fig. 1.35, with the 259 sources of the
 book. Run it as it is.

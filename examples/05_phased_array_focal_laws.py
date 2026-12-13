@@ -1,4 +1,4 @@
-"""Example 4 of the README: a phased array with preset focal laws.
+"""Example 4 of the user guide: a phased array with preset focal laws.
 
 A square array of pistons in the plane z = 0, each one its own mesh, solved
 together. The phase of each element comes from a formula, not from an
