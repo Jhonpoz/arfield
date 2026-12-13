@@ -44,4 +44,5 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 markers = [
     "slow: heavy benchmarks, excluded from CI",
+    "examples: run every script of examples/; CI runs them, and locally they can be left out with -m \"not examples\"",
 ]

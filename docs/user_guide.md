@@ -5,9 +5,9 @@ Version 0.4.0, 13 December 2026.
 Jhon F. Pazos Ospina, Escuela de Ingeniería Mecánica, Universidad del Valle
 (Cali, Colombia).
 
-The README is the front page of `arfield`; this guide is its manual. The code
-of each worked example is an excerpt of a script in
-[`examples/`](../examples/), which runs as it is.
+The README is the front page of `arfield`; this guide is its manual. Every
+block of code in it is an excerpt of a script in [`examples/`](../examples/),
+and the tests run those scripts.
 
 ## Contents
 
@@ -123,13 +123,14 @@ area the node stands for. Where they come from is up to you.
 **With `arfield.mesh`**, for fast and tested prototyping. One call builds the
 nodes on the surface with equal area per node, and places it in space:
 
+<!-- example: examples/02_own_arrays.py -->
 ```python
 import numpy as np
 
 from arfield import mesh
 
-disc = mesh.circle(5e-3, 0.4e-3)                              # radius, node spacing
-cap = mesh.sphere(30e-3, 0.6e-3, half_angle=np.deg2rad(30))   # focused cap
+disc = mesh.circle(5e-3, 0.4e-3)  # radius, node spacing
+cap = mesh.sphere(30e-3, 0.6e-3, half_angle=np.deg2rad(30))  # focused cap
 plate = mesh.circle(30e-3, 0.4e-3, center=(0, 0, 20e-3), axis=(0, 0, -1))
 ```
 
@@ -575,11 +576,12 @@ center of curvature. Its normals point at that center by default (those of a
 closed sphere point outwards), so the concave face radiates, which is the face
 of a focused transducer:
 
+<!-- example: examples/04_facing_caps_uncoupled.py -->
 ```python
 bowl = mesh.sphere(30e-3, wavelength / 15, half_angle=np.deg2rad(30))
 rad = arf.Radiator(bowl, 1.0, kf, air)
 
-z = np.linspace(-10e-3, 25e-3, 351)          # from beyond the center to near the cap
+z = np.linspace(-10e-3, 25e-3, 351)  # from beyond the center to near the cap
 axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
 p = rad.field(axis).pressure(rad.strengths)
 ```
@@ -600,6 +602,7 @@ transducer. That is physics (focal shift), not an error.
 surface can carry its own amplitude and phase. A piston split in two halves
 driven in antiphase:
 
+<!-- example: examples/03_rigid_plate.py -->
 ```python
 v0 = np.where(piston.points[:, 0] > 0, np.exp(1j * np.pi), 1.0)
 rad = arf.Radiator(piston, v0, kf, air)
@@ -621,6 +624,7 @@ asked for.
 one per column. The matrix is factored once, and the strengths and every
 field come back with a `K` axis:
 
+<!-- example: examples/06_optional_features.py -->
 ```python
 v0 = np.stack([v_first, v_second, v_third], axis=1)  # (N, 3): three cases
 rad = arf.Radiator(surface, v0, kf, air)  # one factorization for the three
@@ -641,10 +645,11 @@ hexagonal lattice that imposes the velocity about 2.9 % low at
 `alpha = 0.25`, a bias that does not fall with the mesh. A factor on `xi*`, tabulated by lattice, removes
 it:
 
+<!-- example: examples/06_optional_features.py -->
 ```python
 from arfield.source import lattice_factor
 
-lattice_factor(0.25, "hex")  # 0.9728; "fibonacci" and "vogel" take it too
+factor = lattice_factor(0.25, "hex")  # 0.9728; "fibonacci" and "vogel" take it too
 rad = arf.Radiator(sphere, 1.0, kf, air, xi_factor=None)  # the mesh's lattice
 ```
 
@@ -667,6 +672,7 @@ By default it is not applied. ADR 0022 gives the figures and the reasons;
 **Solving in place.** On the step-by-step route, `solve_strength` copies the
 matrix before factoring it unless told it may destroy it:
 
+<!-- example: examples/06_optional_features.py -->
 ```python
 strengths = arf.solve_strength(matrix, v0, overwrite=True)  # matrix is lost
 ```

@@ -65,4 +65,15 @@ for data, label, cmap, symmetric in (
     ax.set_aspect("equal")
     fig.tight_layout()
 
+# --- a single focused cap (user guide, More of the API) ----------------------
+bowl = mesh.sphere(30e-3, wavelength / 15, half_angle=np.deg2rad(30))
+rad = arf.Radiator(bowl, 1.0, kf, air)
+
+z = np.linspace(-10e-3, 25e-3, 351)  # from beyond the center to near the cap
+axis = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
+p = rad.field(axis).pressure(rad.strengths)
+
+# The maximum is not at the center of curvature: the focal shift
+print(f"single cap: |p| peaks at z = {1e3 * z[np.argmax(np.abs(p))]:.1f} mm")
+
 plt.show()

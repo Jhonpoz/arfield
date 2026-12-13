@@ -69,4 +69,9 @@ for data, label, cmap, symmetric in (
     ax.set_aspect("equal")
     fig.tight_layout()
 
+# --- phase and amplitude per node (user guide, More of the API) --------------
+# The piston alone, split in two halves driven in antiphase
+v0 = np.where(piston.points[:, 0] > 0, np.exp(1j * np.pi), 1.0)
+rad = arf.Radiator(piston, v0, kf, air)
+
 plt.show()

@@ -8,6 +8,12 @@ import numpy as np
 import arfield as arf
 from arfield import mesh
 
+# With arfield.mesh: one call per surface, placed in space
+disc = mesh.circle(5e-3, 0.4e-3)  # radius, node spacing
+cap = mesh.sphere(30e-3, 0.6e-3, half_angle=np.deg2rad(30))  # focused cap
+plate = mesh.circle(30e-3, 0.4e-3, center=(0, 0, 20e-3), axis=(0, 0, -1))
+
+# With your own arrays
 air = arf.Medium(c=343.0, rho=1.2)
 kf = 2 * np.pi * 40e3 / air.c
 d = 2 * np.pi / kf / 10  # node spacing, lambda / 10
