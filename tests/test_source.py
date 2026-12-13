@@ -8,7 +8,14 @@ import numpy as np
 import pytest
 
 from arfield import mesh
-from arfield.source import Source, tangent_displacement
+from arfield.source import (
+    _DS,
+    Source,
+    _bias_hex_grid,
+    _lattice_factor,
+    _xi_one_source,
+    tangent_displacement,
+)
 
 RADIUS = 4.95e-3
 PITCH = 8.575e-3 / 20.0
@@ -184,34 +191,48 @@ def test_alpha_is_stored():
 
 @pytest.mark.parametrize(
     ("alpha", "expected"),
-    [(0.1, 0.4410), (0.25, 0.5668), (0.5, 0.6445), (0.8, 0.6768)],
+    [(0.1, 0.4362), (0.25, 0.5514), (0.5, 0.6108), (0.8, 0.6270)],
 )
-def test_offset_matches_the_table_in_hallazgos(alpha, expected):
-    """xi / r_c against the closed form, HALLAZGOS_hito1.md section 2.
-
-    The 0.677 at alpha = 0.8 is the value quoted there; the other three pin
-    the curve either side of it, so a sign slip or a swapped exponent cannot
-    pass by matching one point.
-    """
+def test_offset_matches_the_lattice_calibrated_values(alpha, expected):
+    """xi / r_c with the hexagonal-lattice factor, as measured when it was
+    introduced. Four points pin the curve, so a slip in the factor or in the
+    one-source offset cannot pass by matching one of them."""
     cell_area = 1.0
     xi = tangent_displacement(alpha * np.sqrt(cell_area), cell_area)
     assert float(xi) / r_cell(cell_area) == pytest.approx(expected, abs=5e-4)
 
 
-def test_offset_satisfies_the_equation_it_solves():
-    """(xi**2 + rs**2)**1.5 == B, against the definition rather than a number.
-
-    This catches an algebra slip in the rearrangement even if the tabulated
-    values above were wrong in the same way.
-    """
+def test_one_source_offset_satisfies_the_equation_it_solves():
+    """((xi*)**2 + rs**2)**1.5 == B, against the definition rather than a
+    number. xi* is the closed-form part, before the lattice factor."""
     cell_area, alpha = 3.7e-6, 0.25
     rs = alpha * np.sqrt(cell_area)
-    xi = float(tangent_displacement(rs, cell_area))
-
     r_c = r_cell(cell_area)
+    xi = float(_xi_one_source(rs, r_c))
+
     big_r = np.sqrt(r_c**2 + rs**2)
     b = r_c**2 / (2.0 * (1.0 / rs - 1.0 / big_r))
     assert (xi**2 + rs**2) ** 1.5 == pytest.approx(b)
+
+
+@pytest.mark.parametrize("alpha", [0.1, 0.25, 0.5])
+def test_offset_has_no_bias_on_the_lattice(alpha):
+    """At the returned offset the one-point rule reproduces the cell average
+    of the whole lattice, neighbors included: the definition of the factor."""
+    rs = alpha * np.sqrt(_DS)
+    xi = float(tangent_displacement(rs, _DS))
+    assert abs(_bias_hex_grid(xi, rs)) < 1e-6
+
+
+def test_lattice_factor_shrinks_with_alpha():
+    """Below one, and further below for deeper sources: the neighbors weigh
+    more as the source moves back. 0.9945 at 0.05, 0.948 at 0.5."""
+    alphas = (0.05, 0.1, 0.25, 0.5)
+    factors = np.array([_lattice_factor(a) for a in alphas])
+    assert np.all(factors < 1.0)
+    assert np.all(np.diff(factors) < 0.0)
+    assert factors[0] == pytest.approx(0.9945, abs=5e-4)
+    assert factors[-1] == pytest.approx(0.948, abs=5e-4)
 
 
 def test_offset_scales_with_the_cell_and_with_nothing_else():
@@ -225,15 +246,14 @@ def test_offset_scales_with_the_cell_and_with_nothing_else():
     assert ratios == pytest.approx([ratios[0]] * len(ratios))
 
 
-def test_offset_grows_with_alpha_towards_a_ceiling():
-    """Monotonic, and it saturates. A deeper source spreads its own term more
-    evenly over the cell, so the representative point stops moving out."""
-    alphas = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2)
+def test_offset_grows_with_alpha_over_the_working_range():
+    """Monotonic from 0.05 to 0.8. Past alpha of about 1 the lattice bias
+    vanishes and the root search is no longer well posed."""
+    alphas = (0.05, 0.1, 0.2, 0.4, 0.8)
     ratios = np.array(
         [float(tangent_displacement(a, 1.0)) / r_cell(1.0) for a in alphas]
     )
     assert np.all(np.diff(ratios) > 0.0)
-    assert ratios[-1] < 0.71
 
 
 def test_offset_broadcasts_like_its_inputs():

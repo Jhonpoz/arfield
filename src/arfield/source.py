@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
 from numpy.typing import ArrayLike
+from scipy.optimize import brentq
 
 __all__ = ["Source", "tangent_displacement"]
 
@@ -22,11 +24,11 @@ class Source:
     the normal at each point individually, flat and curved surfaces are
     handled the same way.
 
-    Each collocation point is additionally displaced by ``xi`` along the local tangent.
-    That distance is the one-point quadrature offset of `tangent_displacement`:
-    it makes the boundary condition hold as an average over the cell rather
-    than at its center alone, which is what brings the solved branch from a
-    34 percent error down to a few percent.
+    Each collocation point is additionally displaced by ``xi`` along the local
+    tangent. That distance is the one-point quadrature offset of
+    `tangent_displacement`: it makes the boundary condition hold as an average
+    over the cell, counting the neighboring sources, rather than at its
+    center alone.
 
     The class holds geometry and computes nothing else. It does not build the
     mesh and does not know what shape the surface has: it takes four arrays,
@@ -73,8 +75,8 @@ class Source:
     alpha : float, optional
         Sets how far behind the surface the sources go, as a fraction of the
         element size: ``rs = alpha * sqrt(cell_area)``. Default 0.25. It also
-        fixes ``xi``, which is a function of ``rs`` and the cell area, so the
-        two offsets are never set independently.
+        fixes ``xi``, which is a function of ``rs``, the cell area and
+        ``alpha``, so the two offsets are never set independently.
 
     Attributes
     ----------
@@ -150,7 +152,9 @@ class Source:
         # asarray, because alpha * sqrt(0-d array) comes back as a NumPy
         # scalar, and a scalar has no .flags to clear below.
         rs = np.asarray(self.alpha * np.sqrt(cell_area))
-        xi = np.asarray(tangent_displacement(rs, cell_area))
+        # self.alpha is read here, inside the class, and passed on:
+        # tangent_displacement is a module-level function and has no self.
+        xi = np.asarray(tangent_displacement(rs, cell_area, self.alpha))
 
         collocation = points + xi[..., None] * tangents
         positions = points - rs[..., None] * normals
@@ -198,7 +202,75 @@ class Source:
         return np.broadcast_to(self.cell_area, self.points.shape[0])
 
 
-def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
+# Unit hexagonal lattice used to calibrate the one-point rule. It is built
+# once, when the module is imported. Its spacing is 1 and it never changes:
+# the bias it measures is dimensionless and depends only on alpha, so the
+# factor computed on it applies to a cell of any size.
+_H = 1.0
+_NMAX = 100
+_i, _j = np.meshgrid(np.arange(-_NMAX, _NMAX + 1), np.arange(-_NMAX, _NMAX + 1))
+_X = ((_i + _j / 2) * _H).ravel()
+_Y = (_j * np.sqrt(3) / 2 * _H).ravel()
+_RCUT = 0.95 * _NMAX * np.sqrt(3) / 2 * _H
+_inside = np.hypot(_X, _Y) < _RCUT
+_X, _Y = _X[_inside], _Y[_inside]
+_DS = np.sqrt(3) / 2 * _H**2  # area of one cell of the unit lattice
+_RC = np.sqrt(_DS / np.pi)  # radius of the disc of equal area
+# The lattice repeats every 30 degrees (60-degree rotation plus a mirror),
+# so these directions cover every orientation of the tangent.
+_THETAS = np.linspace(0, np.pi / 6, 7)
+del _i, _j, _inside
+
+
+def _vn_hex_grid(px: float, py: float, rs: float) -> float:
+    """Normal velocity at (px, py) from every source of the unit lattice.
+
+    Unit strengths, constant factors dropped. Sources beyond ``_RCUT`` are
+    replaced by the continuous tail ``2*pi*rs / (sqrt(RCUT**2 + rs**2) * DS)``.
+    """
+    d2 = (px - _X) ** 2 + (py - _Y) ** 2
+    tail = 2 * np.pi * rs / np.sqrt(_RCUT**2 + rs**2) / _DS
+    return (rs / (d2 + rs**2) ** 1.5).sum() + tail
+
+
+def _bias_hex_grid(xi: float, rs: float) -> float:
+    """Relative error of the one-point rule at offset ``xi``, lattice units.
+
+    Averaged over tangent directions. The exact cell average of the normal
+    velocity of an infinite uniform layer is ``2*pi / DS``.
+    """
+    mean = 2 * np.pi / _DS
+    values = [_vn_hex_grid(xi * np.cos(t), xi * np.sin(t), rs) for t in _THETAS]
+    return np.mean(values) / mean - 1
+
+
+def _xi_one_source(rs: ArrayLike, r_c: ArrayLike) -> np.ndarray:
+    """Offset that reproduces the cell average of the source's own field.
+
+    Closed form of ``(xi**2 + rs**2)**(3/2) = B``.
+    """
+    R = np.sqrt(r_c**2 + rs**2)
+    # The right-hand side of the equation; the unknown is not in it.
+    B = r_c**2 / (2.0 * (1.0 / rs - 1.0 / R))
+    return np.sqrt(B ** (2.0 / 3.0) - rs**2)
+
+
+@cache
+def _lattice_factor(alpha: float) -> float:
+    """``xi0 / xi*`` on the hexagonal lattice, for one ``alpha``.
+
+    ``xi0`` is the offset with zero bias counting every source; ``xi*`` the
+    one that counts only the source's own. Cached, because a mesh uses one
+    alpha and the root search takes about 10 ms.
+    """
+    rs = alpha * np.sqrt(_DS)
+    xi0 = brentq(lambda x: _bias_hex_grid(x, rs), 0.1 * _RC, 0.9 * _RC, xtol=1e-9)
+    return xi0 / float(_xi_one_source(rs, _RC))
+
+
+def tangent_displacement(
+    rs: ArrayLike, cell_area: ArrayLike, alpha: float | None = None
+) -> np.ndarray:
     """Offset that makes a one-point rule reproduce the cell-averaged velocity.
 
     A point source at a retreat distance ``rs`` behind the surface does not
@@ -206,11 +278,12 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
     peaks right above the source and falls off across the cell. Imposing the
     boundary condition at the cell center therefore imposes the peak, not the
     average, and the assembled system asks every source for too little
-    strength. Evaluating instead at a point offset by the returned distance,
-    tangentially, reproduces the average over the cell exactly, with a single
-    evaluation and no quadrature.
+    strength. Evaluating instead at a point offset tangentially by the
+    returned distance reproduces the average over the cell, neighboring
+    sources included, with a single evaluation and no quadrature.
 
-    The offset ``xi`` is the root of
+    The result is ``xi = factor(alpha) * xi*``. The first part, ``xi*``, makes
+    the rule exact for the source's own field alone; it is the root of
 
     .. math::
 
@@ -220,10 +293,15 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
     with ``r_c = sqrt(cell_area / pi)`` the radius of the disc of equal area
     and ``R = sqrt(r_c**2 + rs**2)`` the distance from the source to the rim
     of that disc. ``B`` does not contain the unknown, so the root is closed
-    form: ``xi = sqrt(B ** (2 / 3) - rs ** 2)``.
+    form: ``xi* = sqrt(B ** (2 / 3) - rs ** 2)``.
 
-    Symbols follow ``notacion.md`` section 2, which is the author's own
-    notation from the derivation; ``xi`` is written there as ``xi*``.
+    ``xi*`` alone leaves a bias of about -2.9 percent at ``alpha = 0.25``,
+    because the neighboring sources also contribute to the field on the cell
+    and do not average to the same value at that point. ``factor(alpha)``
+    removes it: it is the ratio ``xi0 / xi*``, where ``xi0`` is the offset
+    with zero bias on a uniform hexagonal lattice of sources, found by root
+    search on a unit lattice. The factor is dimensionless and depends only
+    on ``alpha``, so it is computed once per alpha and cached.
 
     Parameters
     ----------
@@ -233,6 +311,10 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
     cell_area : array_like
         Surface area the point stands for, in square meters. Broadcasts
         against ``rs``.
+    alpha : float, optional
+        ``rs / sqrt(cell_area)``, one value for the whole layer. `Source`
+        passes its own. When omitted it is recovered from the first element
+        of ``rs / sqrt(cell_area)``, which assumes the same alpha everywhere.
 
     Returns
     -------
@@ -241,10 +323,15 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
 
     Notes
     -----
-    The result scales with the cell, not with the wavelength: it depends on
-    ``rs`` and ``cell_area`` only. In units of ``r_c`` it runs from about
-    0.44 at ``alpha = 0.1`` to a ceiling near 0.70 for large ``alpha``, and
-    is 0.567 at the default ``alpha = 0.25``.
+    The result scales with the cell, not with the wavelength. In units of
+    ``r_c`` it is 0.551 at the default ``alpha = 0.25`` (``xi*`` is 0.567 and
+    the factor 0.9728). The factor runs from 0.9945 at ``alpha = 0.05`` to
+    0.948 at ``alpha = 0.5``.
+
+    The factor is calibrated on a hexagonal lattice, which also fits
+    Fibonacci meshes. On the annular disc of `mesh.circle` the correct factor
+    at ``alpha = 0.25`` is about 0.983, not 0.973, so the offset there comes
+    out about 1 percent short.
 
     Any tangential direction gives the same result on a hexagonal lattice,
     where the locus of valid offsets is a circle. On a square lattice the
@@ -257,14 +344,18 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
 
     References
     ----------
-    Derived for this project; see ``HALLAZGOS_hito1.md``, section 2.
+    Derived for this project; see ``HALLAZGOS_hito1.md``, section 2, and the
+    derivation of the lattice factor in ``xi_deduccion.pdf``.
     """
     rs = np.asarray(rs, dtype=np.float64)
     cell_area = np.asarray(cell_area, dtype=np.float64)
-
     r_c = np.sqrt(cell_area / np.pi)
-    R = np.sqrt(r_c**2 + rs**2)
-    # The right-hand side of the equation above; the unknown is not in it.
-    B = r_c**2 / (2.0 * (1.0 / rs - 1.0 / R))
 
-    return np.sqrt(B ** (2.0 / 3.0) - rs**2)
+    xi1 = _xi_one_source(rs, r_c)
+
+    if alpha is None:
+        alpha = float(np.ravel(rs / np.sqrt(cell_area))[0])
+    if alpha == 0.0:
+        # Sources on the surface: xi1 is already 0 (after the warning).
+        return np.nan_to_num(xi1)
+    return xi1 * _lattice_factor(float(alpha))
