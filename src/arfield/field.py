@@ -247,11 +247,11 @@ class Field:
         ``abs(v)**2`` in the Gor'kov potential needs the whole vector.
 
         The gradient array is never built. Since ``grad G = (dG/dr) * e``,
-        the strengths are folded into ``dG/dr`` first, giving an ``(M, N)``
-        complex intermediate, and only then contracted against the unit
-        vectors. That is a third of the ``(M, N, 3)`` complex array the
-        direct route materializes, and the Euler factor is applied to the
-        ``(M, 3)`` result rather than to anything carrying ``N``.
+        each component is ``(dG/dr) * e_j``, one ``(M, N)`` complex array at
+        a time, summed over sources by a matrix-vector product. That is a
+        third of the ``(M, N, 3)`` complex array the direct route
+        materializes, and the Euler factor is applied to the ``(M, 3)``
+        result rather than to anything carrying ``N``.
 
         Parameters
         ----------
@@ -273,14 +273,14 @@ class Field:
 
         Notes
         -----
-        The final contraction is an ``einsum`` and not a ``matmul``, and the
-        choice is load-bearing. BLAS does not mix real with complex, so a
-        batched matmul promotes the unit vectors to ``complex128`` and
-        allocates the very array this route exists to avoid: 276 MB of peak
-        against 1 MB for the einsum, measured at ``M = 4000``, ``N = 1500``.
-        The measurement that favors ``matmul`` over ``einsum`` elsewhere in
-        the package was taken with two large operands of the same dtype and
-        does not carry over here.
+        The sum over sources is a ``matmul`` taken after the product with
+        ``e_j``, not a ``matmul`` against the unit vectors. BLAS does not mix
+        real with complex, so a matmul against ``e`` promotes it to
+        ``complex128`` and allocates the very ``(M, N, 3)`` array this route
+        exists to avoid. Multiplying first keeps one ``(M, N)`` complex
+        temporary, the same the earlier ``einsum("mn,mnj->mj")`` route
+        allocated, and hands the sum to BLAS: 0.22 s against 0.41 s for that
+        ``einsum`` at ``M = 10000``, ``N = 2309``, with the same peak.
 
         For a single source the closed form is
         ``v = p * (i * kf - 1 / R) / (i * omega * rho)`` along the unit
@@ -303,9 +303,12 @@ class Field:
         Placko, D. and Kundu, T., *DPSM for Modeling Engineering Problems*,
         Wiley (2007), chapter 1.
         """
-        w_TS = self._d_green_dr_TS * source_strengths
+        dgdr, e = self._d_green_dr_TS, self._e_TSj
+        out = np.empty((len(self.targets), 3), dtype=np.complex128)
+        for j in range(3):
+            out[:, j] = (dgdr * e[:, :, j]) @ source_strengths
         factor = 1 / (1j * self.kf * self.medium.c * self.medium.rho)
-        return factor * (np.einsum("mn,mnj->mj", w_TS, self._e_TSj))
+        return factor * out
 
     def velocity_gradient(self, source_strengths: np.ndarray) -> np.ndarray:
         """Cartesian gradient of the particle velocity at every target.
@@ -322,8 +325,9 @@ class Field:
         The ``(M, N, 3, 3)`` array is never built. Each term is contracted as
         it stands: ``delta_ij`` leaves the sum over sources because it does
         not depend on ``n``, so the first term is a matrix-vector product
-        laid on the diagonal; the second folds the strengths into ``s`` and
-        contracts the unit vectors twice in one pass.
+        laid on the diagonal; the second is formed one pair ``(i, j)`` at a
+        time, ``s * e_i * e_j``, and summed by a matrix-vector product too.
+        Symmetry leaves six pairs, not nine.
 
         Parameters
         ----------
@@ -343,13 +347,13 @@ class Field:
 
         Notes
         -----
-        The three-operand ``einsum`` is written without ``optimize``, and the
-        default is what is wanted. Measured at ``M = 20000``, ``N = 480``:
-        the plain path allocates nothing and takes 709 ms, ``optimize=True``
-        takes 570 ms but allocates 736 MB, because it splits the contraction
-        into pairwise steps and materializes each one. Twenty percent of time
-        is not worth three quarters of a gigabyte here, and the ratio only
-        gets worse as ``N`` grows.
+        Each pair allocates one ``(M, N)`` complex temporary, freed before
+        the next, the same peak as the three-operand ``einsum`` this replaces
+        (``einsum("mn,mni,mnj->mij")``, whose sum over sources ran outside
+        BLAS): 0.66 s against 1.62 s at ``M = 10000``, ``N = 2309``.
+        ``einsum(..., optimize=True)`` was faster than the plain one but
+        allocated the pairwise products in full, 736 MB at ``M = 20000``,
+        ``N = 480``, and is not used.
 
         Two identities hold and are worth testing. The matrix is symmetric,
         being the Hessian of a scalar. And its trace is Helmholtz: summing
@@ -374,12 +378,22 @@ class Field:
         Placko, D. and Kundu, T., *DPSM for Modeling Engineering Problems*,
         Wiley (2007), chapter 1.
         """
+        s, e = self._aux_s, self._e_TSj
+        out = np.zeros((len(self.targets), 3, 3), dtype=np.complex128)
         hA = self._aux_h @ source_strengths
-        diag_term = np.eye(3) * hA[:, None, None]
-        w_TS = self._aux_s * source_strengths
-        outer_term = np.einsum("mn,mni,mnj->mij", w_TS, self._e_TSj, self._e_TSj)
+        for i in range(3):
+            out[:, i, i] = hA
+        for i in range(3):
+            for j in range(i, 3):
+                w = s * e[:, :, i]
+                w *= e[:, :, j]
+                out[:, i, j] -= w @ source_strengths
+                # Freed before the next product, or two temporaries overlap.
+                del w
+                if j != i:
+                    out[:, j, i] = out[:, i, j]
         factor = 1 / (1j * self.kf * self.medium.c * self.medium.rho)
-        return factor * (diag_term - outer_term)
+        return factor * out
 
 
 def pressure(
