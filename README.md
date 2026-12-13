@@ -123,7 +123,6 @@ each in full.
 - Radiation forces on finite-size particles.
 - Phase control across several elements, validated against the expected node
   shift, and phase optimization.
-- Lower memory use in assembly, for larger meshes.
 
 ## Coming from MATLAB
 
