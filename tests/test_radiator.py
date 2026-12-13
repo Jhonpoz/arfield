@@ -80,8 +80,8 @@ def test_a_scalar_v0_equals_a_uniform_array():
 
 @pytest.mark.parametrize(
     "v0",
-    [np.ones(len(DISC) - 1), np.ones(len(DISC) + 1), np.ones((len(DISC), 1))],
-    ids=["one short", "one long", "column"],
+    [np.ones(len(DISC) - 1), np.ones(len(DISC) + 1), np.ones((len(DISC) - 1, 2))],
+    ids=["one short", "one long", "columns one short"],
 )
 def test_a_v0_of_the_wrong_length_raises(v0):
     """With the expected shape in the message, not NumPy's broadcast error."""
@@ -328,8 +328,8 @@ def test_a_curve_names_its_surface():
 
 @pytest.mark.parametrize(
     "v0",
-    [np.ones(len(TOP) - 1), np.ones(len(TOP) + 1), np.ones((len(TOP), 2))],
-    ids=["one short", "one long", "two columns"],
+    [np.ones(len(TOP) - 1), np.ones(len(TOP) + 1), np.ones((len(TOP) + 1, 2))],
+    ids=["one short", "one long", "columns one long"],
 )
 def test_a_wrong_v0_names_its_surface_and_shape(v0):
     """Surface 1 is the second one: the index is from 0, as in surfaces[1]."""
