@@ -11,7 +11,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from arfield import mesh
+from arfield import influence, mesh
 from arfield.influence import (
     compute_euler_gradn_green_TS,
     compute_grad_green_TSj,
@@ -426,3 +426,32 @@ def test_grad_green_accepts_read_only_inputs():
     m = disc()
     layer = Source(m.points, m.normals, m.tangents, m.cell_areas)
     compute_grad_green_TSj(layer.collocation, layer.positions, KF)
+
+
+# --------------------------------------------------------------------------
+# assembly by blocks of rows
+# --------------------------------------------------------------------------
+
+
+def rows_per_block(rows, n_sources):
+    """The _BLOCK_BYTES that makes blocks of exactly ``rows`` rows."""
+    return rows * 16 * n_sources
+
+
+@pytest.mark.parametrize(
+    ("n_targets", "rows"),
+    [(50, 7), (49, 7), (3, 7), (50, 1)],
+    ids=["not a multiple", "a multiple", "fewer than a block", "one row"],
+)
+def test_blocks_assemble_the_matrix_of_one_pass(monkeypatch, n_targets, rows):
+    """Bit for bit: each entry goes through the same operations either way."""
+    targets = cloud(n_targets, seed=81)
+    normals = unit_rows(cloud(n_targets, seed=82, spread=1.0))
+    sources = cloud(30, seed=83, offset=0.25)
+
+    monkeypatch.setattr(influence, "_BLOCK_BYTES", 1e12)
+    one_pass = compute_euler_gradn_green_TS(targets, normals, sources, KF, C, RHO)
+    monkeypatch.setattr(influence, "_BLOCK_BYTES", rows_per_block(rows, 30))
+    blocked = compute_euler_gradn_green_TS(targets, normals, sources, KF, C, RHO)
+
+    assert np.array_equal(blocked, one_pass)

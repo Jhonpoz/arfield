@@ -7,6 +7,11 @@ from .pairwise import separation, separation_distance
 
 __all__ = ["compute_euler_gradn_green_TS", "compute_grad_green_TSj", "compute_green_TS"]
 
+# Size of the temporaries of one block of rows in
+# `compute_euler_gradn_green_TS`, in bytes. Small against any matrix worth
+# blocking, large enough that the loop over blocks costs nothing.
+_BLOCK_BYTES = 8e6
+
 
 def compute_green_TS(targets: np.ndarray, sources: np.ndarray, kf: float) -> np.ndarray:
     """Pressure contributed by every point source at every target point.
@@ -229,9 +234,16 @@ def compute_euler_gradn_green_TS(
     Placko, D. and Kundu, T., *DPSM for Modeling Engineering Problems*,
     Wiley (2007), chapter 1.
     """
-    r_TS, e_TSj = separation(targets, sources)
-    gradn_green_TS = d_green_dr(r_TS, kf)
-    gradn_green_TS *= np.einsum("mnj,mj->mn", e_TSj, normals)
+    out = np.empty((len(targets), len(sources)), dtype=np.complex128)
     factor = 1 / (1j * kf * c * rho)
-    gradn_green_TS *= factor
-    return gradn_green_TS
+    # Rows per block, so that the temporaries of one block stay near
+    # _BLOCK_BYTES whatever N is; the peak is then the matrix plus a block.
+    rows = max(1, int(_BLOCK_BYTES / (16 * max(1, len(sources)))))
+    for start in range(0, len(targets), rows):
+        block = slice(start, start + rows)
+        r_TS, e_TSj = separation(targets[block], sources)
+        projection = np.einsum("mnj,mj->mn", e_TSj, normals[block])
+        del e_TSj
+        np.multiply(d_green_dr(r_TS, kf), projection, out=out[block])
+        out[block] *= factor
+    return out

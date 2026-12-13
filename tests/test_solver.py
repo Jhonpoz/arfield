@@ -110,3 +110,56 @@ def test_mismatched_shapes_are_refused():
     matrix, _, _ = known_system(n=4, seed=5)
     with pytest.raises(ValueError):
         solve_strength(matrix, np.ones(3, dtype=complex))
+
+
+# --------------------------------------------------------------------------
+# solving in place
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("order", ["C", "F"])
+def test_overwrite_false_leaves_the_matrix_alone_in_either_order(order):
+    """The default copies whatever the memory layout of the matrix."""
+    matrix, v0, expected = known_system(n=5, seed=11)
+    matrix = np.asarray(matrix, order=order)
+    before = matrix.copy()
+    assert solve_strength(matrix, v0, overwrite=False) == pytest.approx(
+        expected, rel=1e-12
+    )
+    assert np.array_equal(matrix, before)
+
+
+@pytest.mark.parametrize(
+    "layout",
+    ["C complex128", "F complex128", "C complex64", "C float64"],
+)
+def test_overwrite_true_still_solves_any_layout_or_dtype(layout):
+    """In place only when the transpose is a Fortran complex128 array.
+
+    Anything else is copied by the factorization first, and the answer has
+    to be the same: overwrite is a permission, not a requirement.
+    """
+    order, dtype = layout.split()
+    rng = np.random.default_rng(12)
+    n = 6
+    matrix = rng.normal(size=(n, n)) + n * np.eye(n)
+    if dtype != "float64":
+        matrix = matrix + 1j * rng.normal(size=(n, n))
+    matrix = np.asarray(matrix, dtype=dtype, order=order)
+    expected = rng.normal(size=n) + 1j * rng.normal(size=n)
+    v0 = matrix.astype(np.complex128) @ expected
+
+    rel = 1e-5 if dtype == "complex64" else 1e-12
+    strengths = solve_strength(matrix, v0, overwrite=True)
+    assert strengths == pytest.approx(expected, rel=rel)
+
+
+def test_several_velocity_columns_are_solved_as_one_each():
+    """v0 of shape (N, K): column k is the solve with column k alone."""
+    matrix, _, _ = known_system(n=6, seed=13)
+    rng = np.random.default_rng(14)
+    v0 = rng.normal(size=(6, 3)) + 1j * rng.normal(size=(6, 3))
+    many = solve_strength(matrix, v0)
+    assert many.shape == (6, 3)
+    for k in range(3):
+        assert many[:, k] == pytest.approx(solve_strength(matrix, v0[:, k]), rel=1e-12)
