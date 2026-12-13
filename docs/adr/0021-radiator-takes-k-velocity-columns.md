@@ -1,6 +1,6 @@
 # 0021 - `Radiator` takes K velocity columns, solved with one factorization
 
-Status: proposed
+Status: accepted
 Date: 2026-12-13
 
 Related: 0002 (array shape and naming), 0016 (`Radiator` binds steps two to
