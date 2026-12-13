@@ -91,6 +91,14 @@ FACING_PITCH = WAVELENGTH / 10  # two facing caps
 
 MAP_STEP = WAVELENGTH / 20  # grid spacing of the xz maps in air
 
+# Example 4: a phased array of pistons, as in examples/05
+ARRAY_SIDE = 4
+ARRAY_RADIUS = 4.95e-3
+ARRAY_SPACING = 10.5e-3
+ARRAY_PITCH = WAVELENGTH / 8
+ARRAY_FOCUS = np.array([0.0, 0.0, 40e-3])
+ARRAY_SHIFTED = np.array([10e-3, 0.0, 40e-3])
+
 # The meshes figure keeps the disc it always had: 4.95 mm, lambda / 20 in air.
 MESH_DISC_RADIUS = 4.95e-3
 MESH_DISC_PITCH = WAVELENGTH / 20
@@ -431,6 +439,67 @@ def facing_caps_uncoupled():
 
 
 # --------------------------------------------------------------------------
+# example 4: a phased array with preset focal laws
+# --------------------------------------------------------------------------
+
+
+def mark_point(ax, h, v, hollow=False):
+    """A cross on the point, or a ring around it that leaves a null visible."""
+    style = {"marker": "o", "mfc": "none"} if hollow else {"marker": "+"}
+    ax.plot(h * 1e3, v * 1e3, color="white", ms=12, mew=2.5, zorder=4, **style)
+    size = 12 if hollow else 9
+    ax.plot(h * 1e3, v * 1e3, color="black", ms=size, mew=1, zorder=5, **style)
+
+
+def phased_array_laws():
+    """|p| of the four laws: three on the xz plane, the vortex on z = 40 mm."""
+    offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
+    cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
+    centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
+    discs = [mesh.circle(ARRAY_RADIUS, ARRAY_PITCH, center=c) for c in centers]
+
+    def focal_law(point):
+        return np.exp(-1j * KF * np.linalg.norm(point - centers, axis=1))
+
+    on_axis = focal_law(ARRAY_FOCUS)
+    laws = (
+        ("Focus on the axis", on_axis, ARRAY_FOCUS),
+        ("Shifted focus", focal_law(ARRAY_SHIFTED), ARRAY_SHIFTED),
+        ("Twin trap", on_axis * np.where(centers[:, 0] > 0, -1.0, 1.0), ARRAY_FOCUS),
+        (
+            "Vortex, z = 40 mm",
+            on_axis * np.exp(1j * np.arctan2(centers[:, 1], centers[:, 0])),
+            ARRAY_FOCUS,
+        ),
+    )
+    points, X, Z = xz_plane(60e-3, 75e-3, MAP_STEP, 42.5e-3)
+    top = mesh.rectangle(60e-3, 60e-3, MAP_STEP, MAP_STEP, center=(0, 0, 40e-3))
+    Xt = top.points[:, 0].reshape(top.grid_shape)
+    Yt = top.points[:, 1].reshape(top.grid_shape)
+    print(f"phased array, {len(discs)} pistons, N = {sum(len(d) for d in discs)}")
+
+    fig, axes = plt.subplots(1, 4, figsize=(16, 5.2), **BACKGROUND)
+    for ax, (title, weights, point) in zip(axes, laws, strict=True):
+        surfaces = list(zip(discs, weights, strict=True))
+        rad = arf.Radiator.from_surfaces(surfaces, KF, AIR)
+        vortex = title.startswith("Vortex")
+        grid, H, V = (top.points, Xt, Yt) if vortex else (points, X, Z)
+        p, _, _ = evaluate(rad, grid)
+        show_map(fig, ax, H, V, np.abs(p).reshape(H.shape), PRESSURE, "|p| (Pa)")
+        mark_point(ax, point[0], point[1] if vortex else point[2], hollow=vortex)
+        if vortex:
+            ax.set_ylabel("y (mm)")
+        ax.set_title(title, fontsize=10)
+    fig.suptitle(
+        f"{ARRAY_SIDE} x {ARRAY_SIDE} pistons in z = 0, 40 kHz in air; "
+        "+ (o on the vortex) marks the focus F",
+        fontsize=11,
+    )
+    fig.tight_layout()
+    save(fig, "phased_array_laws.png", dpi=180)  # wide: 2880 px at 180 dpi
+
+
+# --------------------------------------------------------------------------
 # the single cap
 # --------------------------------------------------------------------------
 
@@ -534,6 +603,7 @@ def main():
     piston_plane()
     reflection_maps()
     facing_caps_uncoupled()
+    phased_array_laws()
     cap_pressure_figure(*cap_plane())
     meshes_figure()
 

@@ -40,6 +40,7 @@ the method fails.
   1. [A flat piston: axis and plane](#1-a-flat-piston-axis-and-plane)
   2. [Reflection: a piston facing a rigid plate](#2-reflection-a-piston-facing-a-rigid-plate)
   3. [Two facing transducers without coupling](#3-two-facing-transducers-without-coupling)
+  4. [A phased array with preset focal laws](#4-a-phased-array-with-preset-focal-laws)
 - [More of the API](#more-of-the-api)
 - [Conventions](#conventions)
 - [Validation](#validation)
@@ -410,6 +411,103 @@ The sum does not include the reflections between the surfaces. To include
 them, solve the surfaces together with `Radiator.from_surfaces`, as in
 example 2.
 
+### 4. A phased array with preset focal laws
+
+A square array of 4 x 4 pistons in the plane `z = 0`, each one its own mesh,
+in air at 40 kHz. No optimization: the phase of each element comes from a
+formula. With the convention of the package, `exp(-i*omega*t)` and
+`G = exp(i*kf*R) / (4*pi*R)`, the weight `w_k = exp(-1j * kf * |F - c_k|)`
+brings the contribution of element `k`, centered at `c_k`, to the point `F` in
+phase. With `air`, `kf` and `wavelength` as in example 2:
+
+<!-- example: examples/05_phased_array_focal_laws.py -->
+```python
+radius = 4.95e-3  # of each piston
+spacing = 10.5e-3  # between centers
+pitch = wavelength / 8  # node spacing on each piston
+
+offsets = spacing * (np.arange(N_SIDE) - (N_SIDE - 1) / 2)
+cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
+centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
+discs = [mesh.circle(radius, pitch, center=c) for c in centers]
+```
+
+Four laws, all built from that one. The twin trap and the vortex add the
+holographic signatures of Marzo et al. (2015): `pi` on one half of the array,
+and the azimuth of each element. Each surface carries its weight as `v0`:
+
+<!-- example: examples/05_phased_array_focal_laws.py -->
+```python
+focus = np.array([0.0, 0.0, 40e-3])
+shifted = np.array([10e-3, 0.0, 40e-3])
+
+
+def focal_law(point):
+    """In phase at ``point``: one complex weight per element."""
+    return np.exp(-1j * kf * np.linalg.norm(point - centers, axis=1))
+
+
+laws = {
+    "focus on the axis": focal_law(focus),
+    "shifted focus": focal_law(shifted),
+    # Marzo et al. (2015): pi on one half of the array, and the azimuth
+    "twin trap": focal_law(focus) * np.where(centers[:, 0] > 0, -1.0, 1.0),
+    "vortex": focal_law(focus) * np.exp(1j * np.arctan2(centers[:, 1], centers[:, 0])),
+}
+foci = {"shifted focus": shifted}
+
+# Each surface carries its weight as v0; one from_surfaces per law.
+arrays = {
+    name: arf.Radiator.from_surfaces(list(zip(discs, w, strict=True)), kf, air)
+    for name, w in laws.items()
+}
+```
+
+<p align="center">
+  <img src="docs/figures/phased_array_laws.png" alt="Pressure of the four focal laws of a 4 x 4 array of pistons" width="860">
+</p>
+
+*`|p|` of the four laws. The first three on the xz plane, the vortex on the
+plane `z = 40 mm`; the cross, or the ring on the vortex, marks `F`.*
+
+The script checks the laws and prints the checks. At `F` the contributions of
+the 16 elements arrive within 4.5 degrees of each other (210 without a law),
+and `|p(F)|` is 0.9996 of the sum of their magnitudes. The twin trap leaves a
+pressure node at `F`, and the vortex one along the whole axis, both about
+`1e-5` of the focus. The shifted focus peaks at `x = 9.7 mm` on the line
+`z = 40 mm`. These check the phase law, not the field against an external
+reference.
+
+The maximum on the axis is at 31.8 mm, not at the geometric focus of 40 mm:
+the focal shift of a small aperture, as for the single cap below.
+
+With 4 x 4 pistons at `wavelength / 8`, `N = 1232` and the matrix takes
+24 MB; 8 x 8 gives `N = 4928` and 390 MB. The script prints `N` and the memory
+before it solves.
+
+**The same laws from one solve.** One `from_surfaces` per law is the simplest
+route, and here each takes about 0.1 s. For many laws on one
+geometry, solve once with one velocity column per element and combine the
+columns, as `v0` of shape `(N, K)` allows:
+
+<!-- example: examples/05_phased_array_focal_laws.py -->
+```python
+# One column per element: ones on its own nodes in column k, zeros elsewhere.
+# The base is built by hand. One factorization serves every law, and each law
+# is then a product with its weights: worth it for many laws on one geometry.
+K = len(discs)
+base = arf.Radiator.from_surfaces(
+    [(d, np.eye(K)[k] * np.ones((len(d), 1))) for k, d in enumerate(discs)],
+    kf,
+    air,
+)
+p_base = base.field(focus[None, :]).pressure(base.strengths)[0]  # (K,)
+```
+
+Each law is then `base.strengths @ w`, and its field the same product with
+the field of the columns. The script checks that it matches the solve per law
+to 1e-15.
+
 ## More of the API
 
 ### Surfaces in `arfield.mesh`
@@ -594,6 +692,9 @@ then, cite the repository URL and the commit you used.
 - J. Cheng, W. Lin and Y.-X. Qin, "Extension of the distributed point source
   method for ultrasonic field modeling," *Ultrasonics* 51(5), 571–580 (2011).
 - L. P. Gor'kov, *Sov. Phys. Dokl.* 6, 773 (1962).
+- A. Marzo, S. A. Seah, B. W. Drinkwater, D. R. Sahoo, B. Long and S.
+  Subramanian, "Holographic acoustic elements for manipulation of levitated
+  objects," *Nat. Commun.* 6, 8661 (2015), doi:10.1038/ncomms9661. <!-- codespell:ignore -->
 - H. Bruus, "Acoustofluidics 7: The acoustic radiation force on small
   particles," *Lab Chip* 12, 1014 (2012).
 - J. F. Pazos Ospina et al., "Particle-size effect in airborne standing-wave
