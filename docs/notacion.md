@@ -128,7 +128,9 @@ Hankel de primera especie de orden cero**, salvo constante.
 | `r_c` | radio del disco de área equivalente a la celda, `√(ΔS/π)` | `r_c` |
 | `R` | distancia de la fuente al borde de ese disco, `√(r_c² + r_s²)` | `R` |
 | `B` | lado derecho de la cuadratura de un punto, `r_c²/(2[1/r_s − 1/R])` | `B` |
-| `ξ*` | desplazamiento tangencial del punto de colocación, `√(B^{2/3} − r_s²)` | `xi` |
+| `ξ*` | desplazamiento tangencial del punto de colocación de una sola fuente, `√(B^{2/3} − r_s²)` | `tangent_displacement` |
+| `f` | factor de red sobre `ξ*`, tabulado por red (0.9728 hexagonal con α = 0.25); optativo, por defecto 1 | `xi_factor`, `lattice_factor(alpha, lattice)` |
+| `ξ₀` | desplazamiento sin sesgo de las vecinas, `f·ξ*` | `xi` |
 | `n̂` | normal unitaria saliente en el punto de colocación | `normals` |
 | `M` | número de puntos objetivo (observación o colocación) | `n_targets` |
 | `N` | número de fuentes puntuales | `n_sources` |
