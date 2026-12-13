@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import ArrayLike
 
-__all__ = ["Source", "tangent_displacement"]
+__all__ = ["Source", "lattice_factor", "tangent_displacement"]
 
 
 @dataclass(frozen=True, eq=False)
@@ -75,6 +76,15 @@ class Source:
         element size: ``rs = alpha * sqrt(cell_area)``. Default 0.25. It also
         fixes ``xi``, which is a function of ``rs`` and the cell area, so the
         two offsets are never set independently.
+    xi_factor : float or array_like, shape (N,), optional
+        Multiplies the one-source offset of `tangent_displacement`:
+        ``xi = xi_factor * tangent_displacement(rs, cell_area)``. Default 1,
+        the one-source rule as it stands. A value below 1 corrects the bias
+        that the neighboring sources leave at that offset, which depends on
+        ``alpha`` and on the lattice; `lattice_factor` gives it for the
+        lattices where it is calibrated. One value per node is accepted too.
+        The layer does not know what lattice its points come from: the
+        caller chooses the number.
 
     Attributes
     ----------
@@ -123,6 +133,7 @@ class Source:
     tangents: np.ndarray
     cell_area: np.ndarray
     alpha: float = 0.25
+    xi_factor: float | np.ndarray = 1.0
 
     def __post_init__(self) -> None:
         # np.array(None, dtype=float) is a 0-d NaN that broadcasts against
@@ -150,7 +161,16 @@ class Source:
         # asarray, because alpha * sqrt(0-d array) comes back as a NumPy
         # scalar, and a scalar has no .flags to clear below.
         rs = np.asarray(self.alpha * np.sqrt(cell_area))
-        xi = np.asarray(tangent_displacement(rs, cell_area))
+        xi_factor = np.asarray(self.xi_factor, dtype=np.float64)
+        if xi_factor.shape not in ((), (len(points),)):
+            raise ValueError(
+                f"xi_factor must be a scalar or shape ({len(points)},), "
+                f"got {xi_factor.shape}"
+            )
+        if not np.all(np.isfinite(xi_factor) & (xi_factor > 0.0)):
+            raise ValueError("xi_factor must be positive and finite")
+        # Multiplying by 1.0 is exact: the default leaves xi as it was.
+        xi = np.asarray(tangent_displacement(rs, cell_area) * xi_factor)
 
         collocation = points + xi[..., None] * tangents
         positions = points - rs[..., None] * normals
@@ -268,3 +288,157 @@ def tangent_displacement(rs: ArrayLike, cell_area: ArrayLike) -> np.ndarray:
     B = r_c**2 / (2.0 * (1.0 / rs - 1.0 / R))
 
     return np.sqrt(B ** (2.0 / 3.0) - rs**2)
+
+
+# (alpha, xi0 / xi*) on the infinite hexagonal lattice, printed by
+# docs/xi_lattice_table.py (method of xi_deduccion.pdf, sections 5 and 6).
+# alpha = 0 is the limit, not a root: the bias vanishes with rs.
+_HEX_TABLE = (
+    (0.000, 1.00000),
+    (0.025, 0.99722),
+    (0.050, 0.99455),
+    (0.075, 0.99188),
+    (0.100, 0.98920),
+    (0.125, 0.98650),
+    (0.150, 0.98378),
+    (0.175, 0.98105),
+    (0.200, 0.97830),
+    (0.225, 0.97556),
+    (0.250, 0.97283),
+    (0.275, 0.97011),
+    (0.300, 0.96742),
+    (0.325, 0.96477),
+    (0.350, 0.96216),
+    (0.375, 0.95960),
+    (0.400, 0.95710),
+    (0.425, 0.95465),
+    (0.450, 0.95227),
+    (0.475, 0.94996),
+    (0.500, 0.94772),
+    (0.525, 0.94554),
+    (0.550, 0.94345),
+    (0.575, 0.94142),
+    (0.600, 0.93947),
+    (0.625, 0.93759),
+    (0.650, 0.93579),
+    (0.675, 0.93405),
+    (0.700, 0.93238),
+    (0.725, 0.93078),
+    (0.750, 0.92925),
+    (0.775, 0.92777),
+    (0.800, 0.92635),
+    (0.825, 0.92499),
+    (0.850, 0.92368),
+    (0.875, 0.92242),
+    (0.900, 0.92120),
+    (0.925, 0.92002),
+    (0.950, 0.91887),
+    (0.975, 0.91775),
+    (1.000, 0.91666),
+)
+
+# Lattices that take the hexagonal factor, and lattices left at 1.
+_HEXAGONAL = ("hex", "fibonacci", "vogel")
+_UNCORRECTED = ("ring", "rect")
+
+
+def lattice_factor(alpha: float, lattice: str) -> float:
+    """Factor on `tangent_displacement` that removes the bias of the neighbors.
+
+    The one-source offset ``xi*`` makes a single evaluation reproduce the
+    cell average of the source's own field. The neighboring sources also
+    contribute, about 40 percent of the mean at ``alpha = 0.25``, and at
+    ``xi*`` they sit below their average, so the boundary condition is
+    imposed about 2.9 percent low on a hexagonal lattice. The offset ``xi0``
+    that zeroes that bias, counting every source, is ``factor * xi*``.
+    Pass the result to `Source` as ``xi_factor``.
+
+    Parameters
+    ----------
+    alpha : float
+        ``rs / sqrt(cell_area)``, as in `Source`. From 0 to 1.
+    lattice : {"hex", "fibonacci", "vogel", "ring", "rect"}
+        The lattice the points come from, with the names of `mesh.circle`
+        plus ``"fibonacci"`` for `mesh.sphere`.
+
+    Returns
+    -------
+    float
+        Between 0.92 and 1. Exactly 1 for ``"ring"`` and ``"rect"``, and at
+        ``alpha = 0``.
+
+    Raises
+    ------
+    ValueError
+        If ``lattice`` is not one of the names, or ``alpha`` is outside
+        [0, 1] on a lattice with a tabulated factor. Above 1 nothing is
+        tabulated; pass ``xi_factor`` by hand. ``"ring"`` and ``"rect"``
+        return 1 for any ``alpha``.
+
+    Notes
+    -----
+    ``"hex"`` is computed: the mean over a cell of a periodic lattice is
+    exact (``2 pi / cell_area``, by Gauss), and ``xi0`` is the root of the
+    bias averaged over tangent directions, on a lattice of 24 523 sources
+    with a continuous tail. The table holds alpha from 0 to 1 in steps of
+    0.025 and is interpolated with a monotone cubic (PCHIP). At
+    ``alpha = 0.25`` it is 0.9728.
+
+    ``"fibonacci"`` takes the hexagonal factor as a measured result, not a
+    derived one: on the Fibonacci sphere of `mesh.sphere` at
+    ``alpha = 0.25``, where the mean is exact too (``N / a**2``), it takes
+    the bias from -1.6 to -0.1 percent and falls with refinement.
+
+    ``"vogel"`` takes it as well, without a calibration of its own.
+
+    ``"ring"`` and ``"rect"`` are left at 1. Integrated over the real cells
+    of the ring lattice, the factor follows the aspect ratio of the cells
+    and runs from 0.981 to 1.000 at ``alpha = 0.25`` depending on the mesh,
+    so no single number holds; on the square lattice the bias depends on
+    the direction of the tangent.
+
+    The factor is optional: nothing applies it by default. Measured on 13
+    Dec 2026 at 94c99ff, ``alpha = 0.25``, solved branch, against the
+    closed forms of ``validation/``:
+
+    - Where it helps. Pulsating sphere, L2 1.75 / 1.70 / 1.54 percent at
+      lambda/6, /10, /14 becomes 0.51 / 0.40 / 0.20; rigid sphere at
+      lambda/32, 2.12 becomes 0.16; piston axis at lambda/40, L2 2.83
+      becomes 0.83 on ``"hex"`` and 2.69 becomes 1.02 on ``"vogel"``.
+    - Where it does not. On coarse discs the near field gets worse: at
+      lambda/10 the L-infinity error on the axis goes from 7.33 to 8.15
+      percent on ``"hex"`` and from 2.59 to 4.46 on ``"vogel"``, and both
+      norms grow.
+    - On a fictitious resonance it does not help. With ``k a_s`` on the
+      first zero of ``j_0``, rigid sphere at lambda/16, the error goes from
+      39.2 to 40.4 percent and ``cond`` from 60 to 291. On the flank of the
+      peak, ``k a_s = 3.13``, it goes from 28.0 to 10.8 percent, with
+      ``cond`` from 42 to 76.
+
+    References
+    ----------
+    ``xi_deduccion.pdf`` (12 Dec 2026), sections 5 to 7;
+    ``docs/xi_lattice_table.py``.
+    """
+    if lattice not in _HEXAGONAL + _UNCORRECTED:
+        raise ValueError(
+            f"lattice must be one of {_HEXAGONAL + _UNCORRECTED}, got {lattice!r}"
+        )
+    if lattice in _UNCORRECTED:
+        return 1.0
+    alpha = float(alpha)
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError(
+            f"alpha must be in [0, 1] for the factor of {lattice!r}, got "
+            f"{alpha!r}; pass xi_factor by hand"
+        )
+    return float(_hex_interpolant()(alpha))
+
+
+@functools.cache
+def _hex_interpolant():
+    # Imported here: scipy.interpolate is only needed once a factor is asked.
+    from scipy.interpolate import PchipInterpolator
+
+    table = np.array(_HEX_TABLE)
+    return PchipInterpolator(table[:, 0], table[:, 1])
