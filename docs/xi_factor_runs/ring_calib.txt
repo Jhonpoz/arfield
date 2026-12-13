@@ -1,0 +1,24 @@
+# Output of ring_calib.py hex-check, ring-check and of ring_sweep.py,
+# 13 Dec 2026 at ed0baef, Ryzen 5 5600X, OPENBLAS_NUM_THREADS=6.
+## hex-check
+hex dir-avg nq=12: N=721 inner=451 f=0.9731 b*=-2.909%
+hex dir-avg nq=20: N=721 inner=451 f=0.9731 b*=-2.909%
+hex mesh tangent: f=0.9729 b*=-2.932% spread 0.108%
+## ring-check
+ring nq=12 R=14.0: N=711 inner=448 f=0.9939 b*=-0.609% spread 1.906%
+   per ring: 0.981 0.988 0.988 0.985 0.991 0.995 0.997 0.992 0.994 0.996 0.997 0.994
+ring nq=20 R=14.0: N=711 inner=448 f=0.9939 b*=-0.611% spread 1.904%
+   per ring: 0.981 0.988 0.988 0.985 0.991 0.995 0.997 0.992 0.994 0.996 0.997 0.994
+ring nq=16 R=20.0: N=1451 inner=1076 f=0.9837 b*=-1.674% spread 1.889%
+   per ring: 0.981 0.987 0.977 0.978 0.980 0.985 0.984 0.983 0.983 0.985 0.984 0.984 0.983 0.985 0.985 0.984 0.983 0.983 0.985
+## ring_sweep
+hex R=20 mesh tangent: f=0.9729
+ring R= 8 N=  232 rings= 9 aspect(radial/azimuthal)=0.992  f=0.9829  b*=-1.812%
+ring R=10 N=  361 rings=11 aspect(radial/azimuthal)=1.023  f=0.9873  b*=-1.316%
+ring R=12 N=  522 rings=13 aspect(radial/azimuthal)=1.050  f=0.9905  b*=-0.968%
+ring R=14 N=  711 rings=15 aspect(radial/azimuthal)=1.068  f=0.9939  b*=-0.609%
+ring R=16 N=  933 rings=18 aspect(radial/azimuthal)=0.961  f=0.9810  b*=-1.991%
+ring R=18 N= 1176 rings=20 aspect(radial/azimuthal)=0.969  f=0.9816  b*=-1.919%
+ring R=20 N= 1451 rings=22 aspect(radial/azimuthal)=0.989  f=0.9838  b*=-1.672%
+ring R=24 N= 2091 rings=26 aspect(radial/azimuthal)=1.016  f=0.9871  b*=-1.304%
+ring R=28 N= 2845 rings=31 aspect(radial/azimuthal)=0.964  f=0.9811  b*=-1.961%

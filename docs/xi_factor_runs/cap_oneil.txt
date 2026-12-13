@@ -1,0 +1,12 @@
+# Output of docs/xi_factor_runs/cap_oneil.py, 13 Dec 2026, 94c99ff, Ryzen 5 5600X,
+# OPENBLAS_NUM_THREADS=6. "(1)" is xi_factor 1; the other columns take the
+# factor of the lattice, 0.9728 at alpha 0.25.
+sanity, R = 1 km against the piston: 6.9e-07
+ka = 5.28, aperture a = 1.262 mm
+ R/a      mesh     N  L2 (1)  Linf (1)     L2   Linf  Linf>1p (1)  Linf>1p  zmax/R
+   4 lambda/10   261    5.58      5.74   2.68   4.37         3.99     1.72    0.00
+   4 lambda/20  1043    5.90      6.77   2.81   5.28         5.43     3.60    0.00
+   4 lambda/40  4172    6.13      7.78   3.04   6.21         7.02     5.23    0.00
+   2 lambda/10   275    8.98     12.50   5.69  10.87         7.91     5.81    0.00
+   2 lambda/20  1100    9.46     14.12   6.17  12.38        11.45     9.50    0.00
+   2 lambda/40  4400    9.77     15.49   6.53  13.65        13.91    11.96    0.00
