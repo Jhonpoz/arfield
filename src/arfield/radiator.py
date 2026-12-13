@@ -94,7 +94,8 @@ class Radiator:
         element size, passed to `Source`. Default 0.25.
     xi_factor : float or array_like, shape (N,), optional, keyword-only
         Factor on the collocation offset ``xi``, passed to `Source`. Default
-        1: the one-source rule, on every lattice. ``None`` chooses it from
+        1: the one-source rule on every lattice, so the result is identical to
+        that of earlier versions. ``None`` chooses it from
         ``mesh.lattice`` by `source.lattice_factor` (0.9728 at
         ``alpha = 0.25`` on hexagonal, Fibonacci and Vogel meshes; 1 on ring
         and rectangular ones, and when the mesh has no lattice). Optional
