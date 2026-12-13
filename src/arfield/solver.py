@@ -29,12 +29,17 @@ to compare the two branches -- and building it in here would put it out of
 reach.
 """
 
+import warnings
+
 import numpy as np
+import scipy.linalg as sla
 
 __all__ = ["baffled_strength", "solve_strength"]
 
 
-def solve_strength(matrix: np.ndarray, v0: np.ndarray) -> np.ndarray:
+def solve_strength(
+    matrix: np.ndarray, v0: np.ndarray, overwrite: bool = False
+) -> np.ndarray:
     """Solve for the source strengths that reproduce a prescribed velocity.
 
     The influence matrix maps strengths to normal velocity at the
@@ -56,6 +61,11 @@ def solve_strength(matrix: np.ndarray, v0: np.ndarray) -> np.ndarray:
         per-element phase here, and a rigid passive surface asks for zero.
         The difference between an emitting and a reflecting surface lives
         entirely in this vector, not in the matrix.
+    overwrite : bool, optional
+        Let the factorization destroy ``matrix`` instead of copying it.
+        Default False, which leaves the caller's array untouched. A caller
+        that built the matrix only to solve it passes True and saves one
+        ``(N, N)`` copy.
 
     Returns
     -------
@@ -79,7 +89,16 @@ def solve_strength(matrix: np.ndarray, v0: np.ndarray) -> np.ndarray:
     geometry and a ``v0`` built with another will solve and return strengths
     that mean nothing.
     """
-    return np.linalg.solve(matrix, v0)
+    # LAPACK works column-major; the transpose of a C-ordered array already
+    # is, so it can be factored in place. trans=1 then solves with M itself.
+    # lu_factor only warns on a singular matrix; the error below replaces
+    # the warning, as np.linalg.solve raised it.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", sla.LinAlgWarning)
+        lu, piv = sla.lu_factor(matrix.T, overwrite_a=overwrite, check_finite=False)
+    if np.any(np.diag(lu) == 0):
+        raise np.linalg.LinAlgError("Singular matrix")
+    return sla.lu_solve((lu, piv), v0, trans=1, check_finite=False)
 
 
 def baffled_strength(

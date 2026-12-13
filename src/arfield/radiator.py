@@ -120,7 +120,7 @@ class Radiator:
                 self.medium.c,
                 self.medium.rho,
             )
-            strengths = solve_strength(matrix, v0)
+            strengths = solve_strength(matrix, v0, overwrite=True)
         else:
             strengths = baffled_strength(
                 v0, source.cell_areas, self.kf, self.medium.c, self.medium.rho
