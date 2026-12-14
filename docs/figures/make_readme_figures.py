@@ -121,9 +121,25 @@ def l2_of_magnitude(p_num, p_ref):
     return np.linalg.norm(np.abs(p_num) - np.abs(p_ref)) / np.linalg.norm(p_ref)
 
 
-def save(fig, name, dpi=DPI):
+def save(fig, name, dpi=DPI, optimize=False):
+    """Write the figure as PNG.
+
+    ``optimize`` drops the alpha channel, opaque anyway on a white
+    background, and lets Pillow compress harder: lossless, and smaller.
+    """
     path = OUT / name
-    fig.savefig(path, dpi=dpi, **BACKGROUND)
+    if optimize:
+        from io import BytesIO
+
+        from PIL import Image
+
+        buffer = BytesIO()
+        fig.savefig(buffer, format="png", dpi=dpi, **BACKGROUND)
+        buffer.seek(0)
+        with Image.open(buffer) as drawn:
+            drawn.convert("RGB").save(path, optimize=True, dpi=(dpi, dpi))
+    else:
+        fig.savefig(path, dpi=dpi, **BACKGROUND)
     plt.close(fig)
     print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB")
 
@@ -451,6 +467,19 @@ def mark_point(ax, h, v, hollow=False):
     ax.plot(h * 1e3, v * 1e3, color="black", ms=size, mew=1, zorder=5, **style)
 
 
+def phased_array():
+    """Offsets, centers and discs of the 4 x 4 array, and its focal law."""
+    offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
+    cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
+    centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
+    discs = [mesh.circle(ARRAY_RADIUS, ARRAY_PITCH, center=c) for c in centers]
+
+    def focal_law(point):
+        return np.exp(-1j * KF * np.linalg.norm(point - centers, axis=1))
+
+    return offsets, centers, discs, focal_law
+
+
 def phased_array_laws():
     """The array and its phases on top, |p| of each law below.
 
@@ -460,14 +489,7 @@ def phased_array_laws():
     map of each focal law, and a dashed line joins the center of the array to
     the shifted F.
     """
-    offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
-    cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
-    centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
-    discs = [mesh.circle(ARRAY_RADIUS, ARRAY_PITCH, center=c) for c in centers]
-
-    def focal_law(point):
-        return np.exp(-1j * KF * np.linalg.norm(point - centers, axis=1))
-
+    offsets, centers, discs, focal_law = phased_array()
     on_axis = focal_law(ARRAY_FOCUS)
     laws = (
         ("Focus on the axis", on_axis, ARRAY_FOCUS),
@@ -652,12 +674,247 @@ def meshes_figure():
     save(fig, "meshes.png", dpi=250)
 
 
+# --------------------------------------------------------------------------
+# the overview figure of the README
+# --------------------------------------------------------------------------
+
+# A TinyLev-like single-axis levitator with a reflector, on a geometry of this
+# script's own: the paper (Marzo et al., 2017) could not be read, so no number
+# below is taken from it. A spherical cap of 36 discs, in rings of 6, 12 and
+# 18, faces +z; ring radii make the arc between the centers of neighboring
+# discs LEV_SPACING. The emitters with x > 0 are driven in antiphase with the
+# rest: a stationary twin trap. A flat rigid reflector faces it above the
+# center of the cap. Height and radius of the reflector were chosen on runs
+# kept out of this script (PR #66): 13, 15 and 17 mm, contrast of the
+# fringes on the trap 0.33, 0.48 and 0.31; radius 30 against 40 mm, |p| and U
+# within 3 and 4 percent in L2 and the minima of U in the same places.
+LEV_CURVATURE = 60e-3  # radius of the sphere the disc centers sit on
+LEV_DISC_RADIUS = 5e-3  # a 10 mm transducer
+LEV_RINGS = (6, 12, 18)
+LEV_SPACING = 11e-3
+LEV_PITCH = WAVELENGTH / 8
+REFLECTOR_Z = 15e-3  # above the center of curvature of the cap
+REFLECTOR_RADIUS = 30e-3
+# The xz plane of the maps: the trap of the emitters alone peaks at z = -8 mm,
+# and the plane stops 1 mm short of the reflector.
+LEV_HALF_WIDTH = 15e-3
+LEV_Z = (-33e-3, REFLECTOR_Z - 1e-3)
+
+
+def levitator_emitters():
+    """Centers and axes of the 36 discs; each axis points at the center."""
+    centers = []
+    for count in LEV_RINGS:
+        polar = np.arcsin(count * LEV_SPACING / (2 * np.pi * LEV_CURVATURE))
+        # No disc on the plane x = 0, so that the twin trap splits the
+        # emitters in two mirror halves: a ring whose count is a multiple of
+        # 4 would put one at 90 degrees, so it turns half a step.
+        turn = np.pi / count if count % 4 == 0 else 0.0
+        azimuth = 2 * np.pi * np.arange(count) / count + turn
+        centers.append(
+            LEV_CURVATURE
+            * np.column_stack(
+                [
+                    np.sin(polar) * np.cos(azimuth),
+                    np.sin(polar) * np.sin(azimuth),
+                    -np.full(count, np.cos(polar)),
+                ]
+            )
+        )
+    centers = np.concatenate(centers)
+    return centers, -centers / LEV_CURVATURE
+
+
+def levitator():
+    """The 36 emitters and the reflector, solved as one coupled system.
+
+    Returns the surfaces, the phase of each emitter, the radiator, and the
+    slice of the sources of each surface, in the order of the surfaces.
+    """
+    centers, axes = levitator_emitters()
+    discs = [
+        mesh.circle(LEV_DISC_RADIUS, LEV_PITCH, center=center, axis=axis)
+        for center, axis in zip(centers, axes, strict=True)
+    ]
+    plate = mesh.circle(
+        REFLECTOR_RADIUS, LEV_PITCH, center=(0, 0, REFLECTOR_Z), axis=(0, 0, -1)
+    )
+    phases = np.where(centers[:, 0] > 0, -1.0, 1.0).astype(complex)  # twin trap
+    surfaces = [*zip(discs, phases, strict=True), (plate, 0.0)]
+    rad = arf.Radiator.from_surfaces(surfaces, KF, AIR)
+    edges = np.cumsum([0] + [len(s) for s, _ in surfaces])
+    parts = [slice(a, b) for a, b in zip(edges[:-1], edges[1:], strict=True)]
+    print(
+        f"levitator: {len(discs)} discs of N = {len(discs[0])} and a reflector "
+        f"of N = {len(plate)}, {len(rad.strengths)} sources, coupled"
+    )
+    return discs, plate, phases, rad, parts
+
+
+def summed_fields(sources, strengths, points):
+    """p, U and F_z of all the sources at once, Gor'kov on the summed field."""
+    p = np.empty(len(points), dtype=complex)
+    U = np.empty(len(points))
+    Fz = np.empty(len(points))
+    for start in range(0, len(points), CHUNK // 4):
+        rows = slice(start, start + CHUNK // 4)
+        f = arf.Field(points[rows], sources, KF, AIR)
+        pc, vc = f.pressure(strengths), f.velocity(strengths)
+        dvc = f.velocity_gradient(strengths)
+        p[rows] = pc
+        U[rows] = gorkov.potential(pc, vc, EPS, AIR)
+        Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
+    return p, U, Fz
+
+
+def minima_of_u(X, Z, U):
+    """Local minima of U on the plane, deepest first: (U, x, z)."""
+    from scipy.ndimage import minimum_filter
+
+    lowest = (U == minimum_filter(U, size=5, mode="nearest")) & (U < 0)
+    return sorted((U[i, j], X[i, j], Z[i, j]) for i, j in np.argwhere(lowest))
+
+
+def overview():
+    """The levitator in 3D, |p| on its xz plane, and F_z | U there."""
+    discs, plate, phases, rad, parts = levitator()
+    sources, strengths = rad.source.positions, rad.strengths
+
+    # Gor'kov is not linear: the sum of the potentials of each surface is not
+    # U of the summed field
+    probe = np.array([[2e-3, 0.0, 1e-3]])
+    f = arf.Field(probe, sources, KF, AIR)
+    U_sum = gorkov.potential(f.pressure(strengths), f.velocity(strengths), EPS, AIR)
+    U_each = 0.0
+    for part in parts:
+        one = arf.Field(probe, sources[part], KF, AIR)
+        U_each += gorkov.potential(
+            one.pressure(strengths[part]), one.velocity(strengths[part]), EPS, AIR
+        )
+    print(
+        f"U at (2, 0, 1) mm: of the summed field {1e9 * U_sum[0]:.2f} nJ, "
+        f"sum of the {len(parts)} potentials {1e9 * U_each[0]:.2f} nJ"
+    )
+
+    width = 2 * round(LEV_HALF_WIDTH / MAP_STEP) * MAP_STEP
+    height = LEV_Z[1] - LEV_Z[0]
+    points, X, Z = xz_plane(width, height, MAP_STEP, (LEV_Z[0] + LEV_Z[1]) / 2)
+    p, U, Fz = summed_fields(sources, strengths, points)
+    pressure = np.abs(p).reshape(X.shape)
+    potential = 1e9 * U.reshape(X.shape)  # nJ
+    force = 1e6 * Fz.reshape(X.shape)  # uN
+    left = X[:, 0] < 0
+    found = minima_of_u(X, Z, potential)
+    print("deepest minima of U, nJ at (x, z) mm:")
+    for u, x, z in found[:6]:
+        print(f"  {u:7.2f} at ({1e3 * x:6.2f}, {1e3 * z:6.2f})")
+    axis = [row for row in found if abs(row[1]) < MAP_STEP]
+    print(
+        f"  deepest on the axis: {axis[0][0]:.2f} nJ at z = {1e3 * axis[0][2]:.2f} mm"
+    )
+
+    # Publication size: a double column, 7.2 in wide, at the 300 dpi of the
+    # other figures, with the fonts to match
+    plt.rcParams.update({"font.size": 7, "axes.titlesize": 7.5})
+    fig = plt.figure(figsize=(7.2, 3.15), layout="constrained", **BACKGROUND)
+    fig.get_layout_engine().set(wspace=0.08)
+    grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.5, 1, 1))
+
+    # 1. the point sources: the emitters' by phase, the reflector's in gray.
+    # Two phases only, so two colors from the ends of the map of F_z, far from
+    # the gray of the reflector, rather than a cyclic map.
+    ax = fig.add_subplot(grid[:, 0], projection="3d")
+    emitter = np.concatenate(
+        [np.full(len(d), ph) for d, ph in zip(discs, phases, strict=True)]
+    )
+    at = 1e3 * sources
+    for value, label, color in (
+        (1.0, "phase 0", FORCE(0.08)),
+        (-1.0, "phase π", FORCE(0.92)),
+    ):
+        rows = np.flatnonzero(np.isclose(emitter, value))
+        ax.scatter(
+            *at[rows].T, s=1.2, color=color, linewidths=0, label=label, depthshade=False
+        )
+    ax.scatter(
+        *at[parts[-1]].T,
+        s=0.8,
+        color="0.35",
+        alpha=0.6,
+        linewidths=0,
+        label="reflector",
+        depthshade=False,
+    )
+    hw = 1e3 * LEV_HALF_WIDTH
+    z0, z1 = 1e3 * LEV_Z[0], 1e3 * LEV_Z[1]
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    ax.add_collection3d(
+        Poly3DCollection(
+            [[(-hw, 0, z0), (hw, 0, z0), (hw, 0, z1), (-hw, 0, z1)]],
+            facecolor=(0.3, 0.6, 0.4, 0.25),
+            edgecolor="0.3",
+        )
+    )
+    reach = 40.0  # mm, past the outer ring of discs
+    ax.set_xlim(-reach, reach)
+    ax.set_ylim(-reach, reach)
+    ax.set_zlim(-1e3 * LEV_CURVATURE, 1e3 * REFLECTOR_Z + 5)
+    ax.set_box_aspect((1, 1, 1.2))
+    ax.set_xticks([-40, 0, 40])
+    ax.set_yticks([-40, 0, 40])
+    ax.set_zticks([-60, -30, 0])
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("y (mm)")
+    ax.set_zlabel("z (mm)", labelpad=-2)
+    ax.view_init(elev=18, azim=-60)
+    ax.legend(loc="upper left", markerscale=4, frameon=False)
+    ax.set_title("36 emitters as a twin trap, and a reflector")
+
+    # 2. |p| on the whole plane
+    ax = fig.add_subplot(grid[0, 1])
+    mp = image(ax, X, Z, pressure, PRESSURE, vmin=0)
+    fig.colorbar(
+        mp, cax=fig.add_subplot(grid[1, 1]), orientation="horizontal", label="|p| (Pa)"
+    )
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    ax.set_title("xz plane: |p|")
+
+    # 3. F_z on the left of the axis, U on the right; the field is symmetric
+    ax = fig.add_subplot(grid[0, 2])
+    limit = np.abs(force[left]).max()
+    mf = image(ax, X[left], Z[left], force[left], FORCE, vmin=-limit, vmax=limit)
+    limit = np.abs(potential[~left]).max()
+    mu = image(
+        ax, X[~left], Z[~left], potential[~left], POTENTIAL, vmin=-limit, vmax=limit
+    )
+    # Two bars, close together under the map
+    bars = grid[1, 2].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
+    for cax, drawn, label in (
+        (fig.add_subplot(bars[1]), mf, "F_z (µN)"),
+        (fig.add_subplot(bars[3]), mu, "U (nJ)"),
+    ):
+        fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
+        cax.tick_params(labelsize=6)
+    ax.set_xlim(-hw, hw)
+    ax.set_ylim(z0, z1)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    ax.set_title("EPS bead: F_z  |  Gor'kov U")
+    save(fig, "overview.png", optimize=True)
+    plt.rcdefaults()
+
+
 def main():
     piston_axis()
     piston_plane()
     reflection_maps()
     facing_caps_uncoupled()
     phased_array_laws()
+    overview()
     cap_pressure_figure(*cap_plane())
     meshes_figure()
 

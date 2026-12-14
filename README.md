@@ -26,10 +26,27 @@ the method fails.
 > **Status: alpha (0.x).** The API may still change. See
 > [Scope and limitations](#scope-and-limitations) before relying on a result.
 
+<p align="center">
+  <img src="docs/figures/overview.png" alt="A twin trap of 36 emitters facing a rigid reflector" width="860">
+</p>
+
+*A TinyLev-like single-axis levitator (Marzo et al., 2017), on a geometry of
+the figure script's own, at 40 kHz in air: a cap of 36 emitters, 10 mm discs in
+rings of 6, 12 and 18 on a sphere of 60 mm radius, facing a flat rigid reflector
+of 30 mm radius 15 mm above the center of the sphere. The emitters with `x > 0`
+are driven in antiphase with the rest, a stationary twin trap; emitters and
+reflector are solved as one coupled system. Left: the point sources, the
+emitters' by phase. Middle: `|p|` on the xz plane. Right, on the same plane,
+for a 2 mm expanded polystyrene bead: the axial force `F_z` and the Gor'kov
+potential `U`. The bead is trapped off the axis, at `x = ±7 mm`, from
+`z = 3` to `13 mm`: the minima of `U` there are about six times deeper than
+those on the axis. An example, not a validated case: see
+[`validation/`](validation/README.md) for what is validated.*
+
 ## Contents
 
 - [Installation](#installation)
-- [A first example](#a-first-example)
+- [Validation and a first example](#validation-and-a-first-example)
 - [Documentation](#documentation)
 - [Scope and limitations](#scope-and-limitations)
 
@@ -56,7 +73,7 @@ Without conda, in any Python 3.12 or later environment:
 pip install -e . matplotlib
 ```
 
-## A first example
+## Validation and a first example
 
 A flat circular transducer of 5 mm² in water at 5 MHz, the case of Placko
 and Kundu, Fig. 1.35, with the 259 sources the book uses. Describe the
@@ -194,6 +211,9 @@ then, cite the repository URL and the commit you used.
 - A. Marzo, S. A. Seah, B. W. Drinkwater, D. R. Sahoo, B. Long and S.
   Subramanian, "Holographic acoustic elements for manipulation of levitated
   objects," *Nat. Commun.* 6, 8661 (2015), doi:10.1038/ncomms9661. <!-- codespell:ignore -->
+- A. Marzo, A. Barnes and B. W. Drinkwater, "TinyLev: A multi-emitter
+  single-axis acoustic levitator," *Rev. Sci. Instrum.* 88, 085105 (2017),
+  doi:10.1063/1.4989995.
 - H. Bruus, "Acoustofluidics 7: The acoustic radiation force on small
   particles," *Lab Chip* 12, 1014 (2012).
 - J. F. Pazos Ospina et al., "Particle-size effect in airborne standing-wave
