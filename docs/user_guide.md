@@ -1,6 +1,6 @@
 # arfield user guide
 
-Version 0.4.0, 13 December 2026.
+Version 0.4.1, 13 December 2026.
 
 Jhon F. Pazos Ospina, Escuela de Ingeniería Mecánica, Universidad del Valle
 (Cali, Colombia).
