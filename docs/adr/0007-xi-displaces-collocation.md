@@ -8,7 +8,7 @@ mesh owns the frame)
 ## Context
 
 The one-point quadrature of `HALLAZGOS_hito1.md` section 2 is what takes the
-solved branch of Milestone 1 from a 34 per cent deficit to a few per cent. A
+solved branch of Milestone 1 from a 34 percent deficit to a few percent. A
 point source at a retreat distance `rs` behind the surface does not produce the
 same normal velocity everywhere on its cell: the velocity peaks directly above
 the source and falls off across the cell. Imposing the boundary condition at the

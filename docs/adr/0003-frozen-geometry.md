@@ -20,9 +20,9 @@ wrong.
 
 That failure mode is the one this package is least equipped to catch. The
 outputs are complex fields with no independent reference: a pressure map that is
-wrong by a few per cent looks exactly like a pressure map that is right. The
-project's own history says the same thing from the other direction — the 34 per
-cent deficit of Milestone 1 produced no warning, no exception and no visibly
+wrong by a few percent looks exactly like a pressure map that is right. The
+project's own history says the same thing from the other direction — the 34 percent
+deficit of Milestone 1 produced no warning, no exception and no visibly
 implausible number, and took a dedicated study to find. A defect that changes
 the geometry underneath a correct-looking field is the same class of problem
 introduced deliberately.

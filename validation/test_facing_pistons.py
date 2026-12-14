@@ -4,14 +4,14 @@ Two pistons of radius 4.95 mm, the one of `test_gorkov_chain`, at ``z = 0``
 and ``z = g = 60 mm``, each with ``v0 = 1`` into the gap, in air at 40 kHz.
 The reference is the sum of two exact baffled solutions on the axis, Eq.
 (1.16b) of Placko and Kundu (2007), the one `test_piston_axis` uses:
-``p(z) + p(g - z)``. It is compared on the axis between 10 and 90 per cent of
+``p(z) + p(g - z)``. It is compared on the axis between 10 and 90 percent of
 the gap, with meshes of lambda/10, lambda/20 and lambda/40.
 
 The two waves make a standing pattern: a maximum on the mid plane, where they
 arrive equal, and minima every half wavelength from it, the first two a
-quarter wavelength either side. Those two are deep: ``|p|`` falls to 7 per
-cent of the neighboring maximum. Toward the pistons the minima close less,
-20, 33, 44, 53 and 89 per cent, because the two amplitudes stop being equal:
+quarter wavelength either side. Those two are deep: ``|p|`` falls to 7 percent
+of the neighboring maximum. Toward the pistons the minima close less,
+20, 33, 44, 53 and 89 percent, because the two amplitudes stop being equal:
 the nearer piston dominates.
 
 What is asserted, on the baffled branch, each piston a `Radiator` on its own
@@ -72,16 +72,16 @@ GAP = 60.0e-3
 V0 = 1.0
 DENSITIES = (10, 20, 40)
 
-# The axis from 10 to 90 per cent of the gap. An odd count puts a point on
+# The axis from 10 to 90 percent of the gap. An odd count puts a point on
 # the mid plane and makes the samples their own mirror image.
 AXIS_POINTS = 2401
 
 # --------------------------------------------------------------------------
 # tolerances -- proposed, pending the author's review. Measured on the
 # author's machine on 13 Dec 2026, lambda/10, /20, /40: baffled L2 1.41 /
-# 0.73 / 0.38 per cent; minima within 0.002 / 0.001 / 0.001 mm of the
+# 0.73 / 0.38 percent; minima within 0.002 / 0.001 / 0.001 mm of the
 # reference; symmetry 3.5e-15 / 4.9e-15 / 6.9e-15. Printed only: solved
-# summed 5.32 / 3.81 / 2.55 per cent, coupled 7.14 / 5.31 / 3.89, coupled
+# summed 5.32 / 3.81 / 2.55 percent, coupled 7.14 / 5.31 / 3.89, coupled
 # against summed 15.9 / 15.5 / 15.3.
 # --------------------------------------------------------------------------
 
@@ -101,7 +101,7 @@ def axial_pressure_baffled_piston(z: np.ndarray) -> np.ndarray:
 
 
 def axis() -> np.ndarray:
-    """Points on the axis between 10 and 90 per cent of the gap."""
+    """Points on the axis between 10 and 90 percent of the gap."""
     z = np.linspace(0.1 * GAP, 0.9 * GAP, AXIS_POINTS)
     return np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
 
@@ -223,7 +223,7 @@ def table() -> list[dict]:
 
 def test_the_table(table):
     """Every figure of the benchmark, for the log book."""
-    print("\ntwo facing pistons, in phase, g = 60 mm; per cent unless stated")
+    print("\ntwo facing pistons, in phase, g = 60 mm; percent unless stated")
     print(
         f"{'mesh':>9} {'N':>6} {'baffled L2':>11} {'minima (mm)':>12} "
         f"{'symmetry':>9} {'solved L2':>10} {'coupled L2':>11} "
@@ -237,11 +237,11 @@ def test_the_table(table):
             f"{100 * row['coupled_l2']:>11.2f} "
             f"{100 * row['coupled_vs_summed']:>15.1f}"
         )
-    print("  symmetry is a ratio, not a per cent")
+    print("  symmetry is a ratio, not a percent")
     finest = table[-1]
     print("\ndepth of each minimum of the reference, |p| over its neighbor maxima")
     for z_min, depth in depths(finest["z"], finest["p_ref"]):
-        print(f"  z = {1e3 * z_min:6.2f} mm  {100 * depth:5.1f} per cent")
+        print(f"  z = {1e3 * z_min:6.2f} mm  {100 * depth:5.1f} percent")
 
 
 def test_baffled_branch_converges_to_the_two_pistons(table):

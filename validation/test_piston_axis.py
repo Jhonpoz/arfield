@@ -20,7 +20,7 @@ Each numerical branch is compared with the closed form on its own plane.
 The Rayleigh branch radiates from the retreated layer at ``z = -rs`` and is
 the one-point quadrature of the Rayleigh integral over that plane, so
 against Eq. (1.16b) shifted by ``rs`` its error is the quadrature error and
-nothing else: measured 0.12, 0.056 and 0.028 per cent in L2 from lambda/10
+nothing else: measured 0.12, 0.056 and 0.028 percent in L2 from lambda/10
 to lambda/40, falling as the cell count, not an identity. The solved branch
 imposes ``v_n = v0`` on the surface at ``z = 0``, so it is compared with the
 closed form there. Comparing both against the same plane
@@ -28,14 +28,14 @@ folds the retreat distance into one of the two errors and hides what the
 other one is doing.
 
 What the solved branch is expected to do is *not* converge to zero.
-HALLAZGOS_hito1.md, section 7, records a floor of a few per cent that does
+HALLAZGOS_hito1.md, section 7, records a floor of a few percent that does
 not move with the mesh; the measurements taken to set the tolerances below
-reproduce it (2.3 to 2.6 per cent in L2 from lambda/10 to lambda/40, flat).
+reproduce it (2.3 to 2.6 percent in L2 from lambda/10 to lambda/40, flat).
 That section attributed it to the missing baffle. The log book of 8 Dec 2026
 corrects it: the cause is the retreat ``rs``, the layer radiating from
 ``z = -rs`` as an implicit baffle behind the surface. Lowering ``alpha`` from
-0.25 to 0.02 takes the near floor from 4.08 to 0.74 per cent at lambda/4,
-while a rigid flange around the piston leaves it at about 2 per cent. The
+0.25 to 0.02 takes the near floor from 4.08 to 0.74 percent at lambda/4,
+while a rigid flange around the piston leaves it at about 2 percent. The
 tolerance is therefore a ceiling on a plateau, not a convergence target, and
 the density table is what shows the plateau.
 
@@ -106,8 +106,8 @@ SWEEP_DENSITY = 20
 # tolerances -- provisional, [C], to be replaced by the figures the log book
 # records for this case. Measured on 9 Sep 2026 while writing this file and
 # reproduced on 18 Sep 2026: Rayleigh vs shifted closed form, L2 = 0.12 /
-# 0.056 / 0.028 per cent from lambda/10 to lambda/40 (a quadrature, falling
-# with the mesh); solved vs closed form, L2 = 2.6 / 2.4 / 2.3 per cent;
+# 0.056 / 0.028 percent from lambda/10 to lambda/40 (a quadrature, falling
+# with the mesh); solved vs closed form, L2 = 2.6 / 2.4 / 2.3 percent;
 # cond = 2.0 / 2.1 / 2.1. RAYLEIGH_TOL is checked on the finest mesh.
 # --------------------------------------------------------------------------
 
@@ -355,7 +355,7 @@ def test_error_against_mesh_density(density_table):
     is qualitatively different from a large one that falls, and this is the
     table that tells them apart.
     """
-    print("\nerror against mesh density, per cent")
+    print("\nerror against mesh density, percent")
     print(
         f"{'mesh':>8} {'N':>6} {'cond':>6} {'A_s/A_r':>8} "
         f"{'Ray L2*':>8} {'Ray L2':>8} {'Ray Linf':>9} "
@@ -433,7 +433,7 @@ def test_solved_floor_by_lattice():
     the hexagonal factor on hex and Vogel). Printed for the log book; the
     floors asserted above stay on the default rings.
     """
-    print(f"\nsolved branch by lattice, alpha = {ALPHA}, per cent")
+    print(f"\nsolved branch by lattice, alpha = {ALPHA}, percent")
     print(
         f"{'lattice':>7} {'mesh':>9} {'N':>6} {'factor':>7} "
         f"{'L2 (1)':>8} {'Linf (1)':>9} {'L2':>7} {'Linf':>7}"

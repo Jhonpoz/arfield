@@ -47,14 +47,14 @@ a benchmark that starts failing is a finding, not a tolerance to move.
 
 Two floors are expected and asserted as plateaus, not as convergence:
 
-- The solved branch of the flat piston sits 2 to 3 per cent from Eq.
+- The solved branch of the flat piston sits 2 to 3 percent from Eq.
   (1.16b) at every mesh density. The cause is the retreat `rs` of the
   sources: the layer radiates from `z = -rs`, an implicit baffle behind the
   surface. Lowering `alpha` from 0.25 to 0.02 takes the near floor from 4.08
-  to 0.74 per cent at lambda/4 (log book, 8 Dec 2026). It is not the
+  to 0.74 percent at lambda/4 (log book, 8 Dec 2026). It is not the
   missing baffle, as `HALLAZGOS_hito1.md`, section 7, first read it: a rigid
   flange around the piston, a ring with `v0 = 0`, halves the far error and
-  leaves the near floor at about 2 per cent (log book, 4 Dec 2026).
+  leaves the near floor at about 2 percent (log book, 4 Dec 2026).
 - The Rayleigh branch on the pulsating sphere is twice the closed form,
   because `baffled_strength` carries the baffle's factor of two by design.
   The benchmark asserts that it fails.

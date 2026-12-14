@@ -15,7 +15,7 @@ an error in how a passive surface reflects is absent from it. An error common
 to every piston is *not* seen here; `test_piston_axis` is where it shows.
 The wall condition of the reference is checked in this file.
 
-The error does not fall to zero. At lambda/8 it flattens at about 0.7 per cent
+The error does not fall to zero. At lambda/8 it flattens at about 0.7 percent
 past 40 mm, a numerical remainder whose cause has not been isolated: it moves
 a little with the mesh (0.80 to 0.71 at 40 mm, lambda/8 to lambda/12) and with
 ``alpha``.
@@ -62,7 +62,7 @@ Z = np.linspace(0.25 * WAVELENGTH, GAP - 0.25 * WAVELENGTH, 300)
 
 # --------------------------------------------------------------------------
 # tolerances -- provisional, [C]. Measured 11 Dec 2026, complex L2 on the axis:
-# 35.7 per cent without plate; 14.6 / 4.1 / 1.4 / 0.80 with plates of 10 to
+# 35.7 percent without plate; 14.6 / 4.1 / 1.4 / 0.80 with plates of 10 to
 # 40 mm. The wall ratio of the reference is 1.4e-15: exact mirror symmetry.
 # --------------------------------------------------------------------------
 
