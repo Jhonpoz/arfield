@@ -24,7 +24,7 @@ one stage earlier.
 **The one-point quadrature needed a tangent as well.** Imposing the boundary
 condition at a cell center imposes the peak of the normal velocity the cell's
 own source produces, not its average over the cell; the assembled system then
-asks each source for too little strength, which is the 34 per cent deficit of
+asks each source for too little strength, which is the 34 percent deficit of
 Milestone 1. The correction evaluates instead at a point displaced tangentially
 by a distance `xi` with a closed form in `r_s` and the cell area
 (HALLAZGOS_hito1.md, section 2). That is a third geometric vector, and the same
@@ -34,7 +34,7 @@ question arose for it: who owns it.
 plane is two-dimensional, so the valid directions form a circle. On a hexagonal
 lattice the representative points form that same circle and any direction gives
 the same answer, which is one reason the lattice was chosen; on a square lattice
-the direction matters and choosing badly costs about 11 per cent. The
+the direction matters and choosing badly costs about 11 percent. The
 requirement is therefore not to find *the* tangent but to produce *a* tangent
 for every normal, with no case that fails.
 

@@ -4,7 +4,7 @@ Everything else in the suite checks one function against a formula. This
 checks the three together against the physics, and it is the only test that
 would have caught the failure the tangential offset was introduced to fix:
 before ADR 0007 each function was right on its own and the mean normal
-velocity over the piston came out 34 per cent low.
+velocity over the piston came out 34 percent low.
 """
 
 import numpy as np
@@ -92,7 +92,7 @@ def test_the_mean_normal_velocity_over_the_face_is_the_prescribed_one():
     The boundary condition is imposed at one point per cell; this asks what
     the surface as a whole ends up doing. The tolerance below is provisional:
     it is set wide enough to state the claim that is actually on record --
-    that the solved branch is no longer tens of per cent low -- and should be
+    that the solved branch is no longer tens of percent low -- and should be
     tightened to the measured figure once HALLAZGOS_hito1.md carries one for
     this mesh and this alpha. Loosening it instead of tightening it is the
     thing to notice.
@@ -114,7 +114,7 @@ def test_the_strengths_are_of_the_size_the_assignment_branch_predicts():
 
     The assigned branch ignores every interaction between sources, so the two are
     not meant to agree exactly — the point of solving is that they do not. They
-    agree to about six per cent on this mesh, which is close enough to pin the
+    agree to about six percent on this mesh, which is close enough to pin the
     conventions: a dropped 1 / (4 pi) would show up as a factor of twelve and a
     dropped cell area as orders of magnitude.
     """

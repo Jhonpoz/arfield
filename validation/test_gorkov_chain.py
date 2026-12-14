@@ -47,14 +47,14 @@ README:
   surface, in two stretches of the axis:
 
   - Beyond ``NEAR_END`` (6 mm, 1.2 radii), its error falls with the mesh.
-  - Closer than that, it sits on a near floor of about 1 per cent on the
+  - Closer than that, it sits on a near floor of about 1 percent on the
     ring disc that does not fall with the mesh and is not explained. On
-    the Vogel disc of v0.2.0 the floor was about 2 per cent, and the
+    the Vogel disc of v0.2.0 the floor was about 2 percent, and the
     diagnosis that follows was made there. It is **not** the
     difference between a baffled and an unbaffled piston: emulating a
     baffle with a rigid ring of up to four radii around the piston, in the
     same `Radiator`, halves the error far away and leaves the near floor at
-    about 2 per cent. It is open in ``HALLAZGOS_hito1.md``, section 14.
+    about 2 percent. It is open in ``HALLAZGOS_hito1.md``, section 14.
     The floor reaches past ``z = a``: between ``a`` and 1.2 ``a`` the error
     of ``F_z`` still grows from lambda/10 to lambda/40, and the stretch
     boundary is set where it stops doing so. That stretch gets a ceiling,
@@ -63,7 +63,7 @@ README:
   ``F_x`` and ``F_y`` vanish on the axis in the continuum. On the solved
   branch, on rings with an azimuthal tangent, they are at most 1.4e-5 of the
   largest force at every density. The baffled branch runs on the Vogel
-  spiral, which is not axially symmetric, and gives 2.3 per cent at lambda/10
+  spiral, which is not axially symmetric, and gives 2.3 percent at lambda/10
   and 0.12 at lambda/40. Both are checked against a ceiling per density.
 
 The error is the L2 norm of the difference over the line, normalized by the
@@ -302,7 +302,7 @@ def piston_table() -> list[dict]:
 
 def test_gorkov_on_pulsating_sphere(sphere_table):
     """U(r) and F_r(r) of the solved sphere against the closed form."""
-    print("\npulsating sphere, solved branch, rms error / max, per cent")
+    print("\npulsating sphere, solved branch, rms error / max, percent")
     print(f"{'mesh':>8} {'N':>6} {'k a_s':>7} {'U':>8} {'F_r':>8} {'F_t/F':>9}")
     for row in sphere_table:
         print(
@@ -332,7 +332,7 @@ def test_gorkov_on_piston_axis(piston_table):
     NEAR_END and under a ceiling inside it, where it sits on the near floor
     of the module docstring.
     """
-    print("\npiston axis, rms error / max, per cent")
+    print("\npiston axis, rms error / max, percent")
     print(
         f"{'mesh':>8} {'N':>6} {'Baf U*':>9} {'Baf F*':>9} "
         f"{'Sol U far':>10} {'Sol F far':>10} {'Sol U near':>11} {'Sol F near':>11}"
@@ -365,7 +365,7 @@ def test_piston_axis_force_is_axial(piston_table):
     They vanish in the continuum. On the solved branch, on rings with an
     azimuthal tangent, they are at most 1.4e-5 of the largest force. The
     baffled branch runs on a Vogel spiral, which is not axially symmetric:
-    2.3 per cent at lambda/10 and 0.12 at lambda/40. The ceilings were set on
+    2.3 percent at lambda/10 and 0.12 at lambda/40. The ceilings were set on
     the Vogel disc for both branches.
     """
     print("\npiston axis, transverse force: max|F_x| / max|F_z|, max|F_y| / max|F_z|")

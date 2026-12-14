@@ -45,7 +45,7 @@ revolution use the same rings.** The sphere keeps its Fibonacci spiral.
 
 Three columns: `v0.2.0` (Vogel disc, `x` tangent), the Vogel disc with the
 azimuthal tangent, and the new default (rings, azimuthal tangent). Meshes
-`lambda/10`, `/20`, `/40`; `alpha = 0.25` unless stated; per cent.
+`lambda/10`, `/20`, `/40`; `alpha = 0.25` unless stated; percent.
 
 | Figure | `v0.2.0` | Vogel + `phi` | rings + `phi` |
 |---|---|---|---|
@@ -67,7 +67,7 @@ combination of mesh and tangent:
 
 - **The `Linf` peak is at `z = 0`, on the face, and belongs to the ring mesh,
   not to the tangent**: with rings and the `x` tangent it is 8.66 / 4.35 / 2.21
-  per cent. The ring disc has a node on the center, and the first point of
+  percent. The ring disc has a node on the center, and the first point of
   the axis line sits exactly on it. The Vogel disc has none.
 - **The baffled branch on the axis is a quadrature in `r**2`.** Vogel puts
   every node at its own radius, a midpoint rule with `N` nodes; rings put

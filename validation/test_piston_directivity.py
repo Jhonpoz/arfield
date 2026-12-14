@@ -15,16 +15,16 @@ form and the side-lobe level on the cell weights, and neither is visible on
 the axis.
 
 Where the axis benchmark shows a plateau, this one shows convergence. The
-solved branch's directivity error falls with the mesh (about 1.4 to 0.9 per
-cent in L2 from lambda/20 to lambda/40 at the default alpha), so this is the
+solved branch's directivity error falls with the mesh (about 1.4 to 0.9 percent
+in L2 from lambda/20 to lambda/40 at the default alpha), so this is the
 benchmark that tells whether a mesh is fine enough, and the one on which the
 retreat fraction ``alpha`` can be chosen: the axis cannot separate values of
 alpha between 0.1 and 0.4, and this one can.
 
 The arc radius matters. At ``10 pi a^2 / lambda`` the near-field residue at
-the null is still 0.85 per cent, which would be read as a mesh error; at
-``100 pi a^2 / lambda`` it is 0.13 per cent and the Rayleigh branch sits on
-the closed form to 0.04 per cent in L2. The far-field condition is on the
+the null is still 0.85 percent, which would be read as a mesh error; at
+``100 pi a^2 / lambda`` it is 0.13 percent and the Rayleigh branch sits on
+the closed form to 0.04 percent in L2. The far-field condition is on the
 arc, not on the mesh, and the constant below is where it is set.
 
 Run with ``pytest validation/ -m slow -s``; the tables are the numbers the
@@ -84,7 +84,7 @@ ALPHAS_COMPARED = (0.25, 0.3417)
 
 # --------------------------------------------------------------------------
 # tolerances -- provisional, [C]. Measured 9 Sep 2026 on lambda/40, alpha
-# 0.25: Rayleigh L2 = 0.04 per cent, solved L2 = 0.87 per cent, L_inf 1.25.
+# 0.25: Rayleigh L2 = 0.04 percent, solved L2 = 0.87 percent, L_inf 1.25.
 # --------------------------------------------------------------------------
 
 RAYLEIGH_TOL = 2.0e-3  # L2
@@ -261,7 +261,7 @@ def test_error_falls_with_mesh_density_and_the_choice_of_alpha():
     on a coarser square lattice: up with alpha. Whichever value the package
     settles on, this is the table to rerun.
     """
-    print("\nsolved-branch directivity error, per cent of 100")
+    print("\nsolved-branch directivity error, percent of 100")
     print(
         f"{'mesh':>9} {'N':>6} {'alpha':>7} {'cond':>6} "
         f"{'L2':>6} {'Linf':>6} {'main':>6} {'side':>6}"

@@ -17,7 +17,7 @@ What to expect:
 
 * **Slow convergence.** The error falls with the mesh, but from lambda/16 to
   lambda/32 by much less than half. The remainder depends on ``alpha``: at
-  lambda/32 and ``2 a`` it is 2.3 per cent with 0.25 and 1.0 with 0.50.
+  lambda/32 and ``2 a`` it is 2.3 percent with 0.25 and 1.0 with 0.50.
   Measured here, not explained, and no reason by itself to move the default.
 * **Fictitious resonances reach the field.** On the pulsating sphere they only
   show in ``cond``, because the boundary condition is monopolar. Here it has
@@ -83,10 +83,10 @@ SWEEP_DENSITIES = (8, 16)
 
 # --------------------------------------------------------------------------
 # tolerances -- provisional, [C]. Measured 11 Dec 2026, alpha 0.25, complex L2
-# in per cent at lambda/8, /16, /32: 3.4 / 2.5 / 2.1 on 1.3 a and 3.5 / 2.6 /
+# in percent at lambda/8, /16, /32: 3.4 / 2.5 / 2.1 on 1.3 a and 3.5 / 2.6 /
 # 2.3 on 2 a. Away from resonance, lambda/16, worse arc: 3.4 (ka 2), 2.6
 # (3.66); 1.4 and 0.55 with the factor. On the peak, k a_s on a zero, measured
-# 13 Dec 2026: 36-53 per cent with xi_factor 1 and 36-61 with the
+# 13 Dec 2026: 36-53 percent with xi_factor 1 and 36-61 with the
 # factor; cond 52-64 and 146-574, against 4.4-4.8 away from it, a ratio of
 # 10.7 at least (docs/xi_factor_runs/peak_probe.py).
 # --------------------------------------------------------------------------

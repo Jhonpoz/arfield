@@ -104,7 +104,7 @@ BESSEL_ZEROS = {
 
 # --------------------------------------------------------------------------
 # tolerances -- provisional, [C]. Measured 9 Sep 2026 on lambda/10, alpha
-# 0.25: solved L2 1.70 per cent, phase 1.5 deg, spread 0.08 per cent,
+# 0.25: solved L2 1.70 percent, phase 1.5 deg, spread 0.08 percent,
 # Rayleigh / closed form 2.05.
 # --------------------------------------------------------------------------
 
