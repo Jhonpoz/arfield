@@ -133,8 +133,33 @@ assert vortex < 1e-3
 assert abs(x_peak - shifted[0]) < 1e-3
 
 # --- maps -------------------------------------------------------------------
-fig, axes = plt.subplots(1, 4, figsize=(16, 4.6), constrained_layout=True)
-for ax, (name, rad) in zip(axes, arrays.items(), strict=True):
+# Top: the point sources of each law, colored by the phase of their element.
+# Bottom: |p|; + marks F (a ring on the vortex), x the maximum of |p| for the
+# two focal laws, and a dashed line joins the center of the array to the
+# shifted F.
+fig, axes = plt.subplots(
+    2, 4, figsize=(16, 8.4), height_ratios=(0.62, 1), constrained_layout=True
+)
+for column, (name, rad) in enumerate(arrays.items()):
+    ax = axes[0, column]
+    sources = 1e3 * rad.source.positions
+    dots = ax.scatter(
+        sources[:, 0],
+        sources[:, 1],
+        c=np.angle(rad.v0),
+        s=3,
+        cmap="twilight",  # cyclic: -pi and pi share a color
+        vmin=-np.pi,
+        vmax=np.pi,
+        linewidths=0,
+    )
+    fig.colorbar(dots, ax=ax, label="phase (rad)")
+    ax.set_title(name)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("y (mm)")
+    ax.set_aspect("equal")
+
+    ax = axes[1, column]
     plane, (h, v) = (xy, (0, 1)) if name == "vortex" else (xz, (0, 2))
     data = np.abs(pressure(rad, plane.points)).reshape(plane.grid_shape)
     H = plane.points[:, h].reshape(plane.grid_shape)
@@ -151,11 +176,17 @@ for ax, (name, rad) in zip(axes, arrays.items(), strict=True):
         cmap="Greens",
     )
     point = foci.get(name, focus)
+    if name == "shifted focus":
+        ax.plot(1e3 * np.array([0, point[0]]), 1e3 * np.array([0, point[2]]), "k--")
+        ax.set_ylim(extent[2], extent[3])
+    if name in ("focus on the axis", "shifted focus"):
+        # The maximum sits nearer the array than F: the focal shift
+        peak = np.unravel_index(np.argmax(data), data.shape)
+        ax.plot(1e3 * H[peak], 1e3 * V[peak], "kx", ms=10)
     # A ring around F on the vortex, whose null a cross would hide
     marker = {"marker": "o", "mfc": "none"} if name == "vortex" else {"marker": "+"}
     ax.plot(1e3 * point[h], 1e3 * point[v], color="k", ms=10, **marker)
     fig.colorbar(m, ax=ax, label="|p| (Pa)")
-    ax.set_title(name)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("y (mm)" if name == "vortex" else "z (mm)")
     ax.set_aspect("equal")

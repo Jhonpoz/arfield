@@ -513,8 +513,16 @@ arrays = {
   <img src="figures/phased_array_laws.png" alt="Pressure of the four focal laws of a 4 x 4 array of pistons" width="860">
 </p>
 
-*`|p|` of the four laws. The first three on the xz plane, the vortex on the
-plane `z = 40 mm`; the cross, or the ring on the vortex, marks `F`.*
+*Top: the point sources of each law seen from `+z`, colored by the phase of
+their element. Bottom: `|p|`, the first three on the xz plane and the vortex on
+the plane `z = 40 mm`. The cross `+`, or the ring on the vortex, marks `F`; the
+`x` marks the maximum of `|p|`, at `z = 31.8 mm` on the axis and at
+`(8.1, 30.5) mm` for the shifted focus, near the dashed line from the center of
+the array to `F`. A maximum nearer the array than `F` is the focal shift of an
+aperture this small, as with the single cap. The pitch is 10.5 mm, 1.22 λ, above
+λ, so the array has grating lobes: on `z = 40 mm` they leave replicas of the
+spot at `x = ±31.5 mm`, 0.28 of the focus, with the law on the axis, and one at
+`x = -27.9 mm`, 0.57, with the shifted law, the lobe at the left of its panel.*
 
 The script checks the laws and prints the checks. At `F` the contributions of
 the 16 elements arrive within 4.5 degrees of each other (210 without a law),
