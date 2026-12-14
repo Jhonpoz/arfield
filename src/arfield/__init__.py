@@ -8,8 +8,8 @@ fluid. The sources are set back precisely so that no evaluation point ever
 lands on one, which is what keeps the formulation free of the singular
 integrals a boundary-element method has to handle.
 
-Not a new method. This is an open, tested implementation of Placko and
-Kundu (2007), aimed at airborne acoustic levitation.
+An open, tested implementation of the formulation of Placko and Kundu
+(2007), aimed at airborne acoustic levitation.
 
 The method in five steps, and the module that owns each:
 

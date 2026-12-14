@@ -1,15 +1,22 @@
 # arfield
 
-Acoustic fields and radiation forces from vibrating surfaces, by the
-equivalent source method.
+Python simulator of acoustic fields and Gor'kov radiation forces for acoustic
+levitation, based on the distributed point source method (DPSM).
 
-`arfield` is a Python implementation of the equivalent source method, also
-known as the method of fundamental solutions or wave superposition, for
-radiating surfaces, with Gor'kov radiation-force analysis for the design of
-acoustic traps. It is not a new method: it is an open, validated and
-documented implementation of published methods. Its formulation follows the
-version known in ultrasonics as the distributed point source method (DPSM;
-Placko and Kundu, 2007).
+`arfield` is a Python simulator of the acoustic field of radiating surfaces,
+with Gor'kov radiation-force analysis for the design of acoustic traps. It
+builds on a well-established method, the equivalent source method (also known
+as the method of fundamental solutions, or wave superposition), in the
+formulation known in ultrasonics as the distributed point source method (DPSM;
+Placko and Kundu, 2007), and provides an open, validated and documented
+implementation of it.
+
+It adds two things to that formulation. A closed-form rule places each
+collocation point at a tangential offset within its cell, so that one
+evaluation of each source's own field reproduces its average over a disc of the
+cell's area, and the amplitude-scaling step of the original method is no longer
+needed. And curved surfaces are meshed directly on the surface with equal area
+per node, never by projection from a plane.
 
 Validated against closed-form and series solutions, with relative errors as
 low as 0.8 %. See [`validation/`](validation/README.md) for every case, mesh
