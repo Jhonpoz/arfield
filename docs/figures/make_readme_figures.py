@@ -816,7 +816,7 @@ def overview():
     # Publication size: a double column, 7.2 in wide, at the 300 dpi of the
     # other figures, with the fonts to match
     plt.rcParams.update({"font.size": 7, "axes.titlesize": 7.5})
-    fig = plt.figure(figsize=(7.2, 3.3), layout="constrained", **BACKGROUND)
+    fig = plt.figure(figsize=(7.2, 3.15), layout="constrained", **BACKGROUND)
     fig.get_layout_engine().set(wspace=0.08)
     grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.5, 1, 1))
 
@@ -838,9 +838,9 @@ def overview():
         )
     ax.scatter(
         *at[parts[-1]].T,
-        s=0.3,
-        color="0.55",
-        alpha=0.25,
+        s=0.8,
+        color="0.35",
+        alpha=0.6,
         linewidths=0,
         label="reflector",
         depthshade=False,
@@ -852,9 +852,8 @@ def overview():
     ax.add_collection3d(
         Poly3DCollection(
             [[(-hw, 0, z0), (hw, 0, z0), (hw, 0, z1), (-hw, 0, z1)]],
-            facecolor=(0.2, 0.55, 0.35, 0.45),
-            edgecolor="0.1",
-            linewidths=0.8,
+            facecolor=(0.3, 0.6, 0.4, 0.25),
+            edgecolor="0.3",
         )
     )
     reach = 40.0  # mm, past the outer ring of discs
