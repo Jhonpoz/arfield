@@ -662,81 +662,81 @@ def meshes_figure():
 # the overview figure of the README
 # --------------------------------------------------------------------------
 
-# A TinyLev-like single-axis levitator, on a geometry of this script's own:
-# the paper (Marzo et al., 2017) could not be read, so no number below is
-# taken from it. Two concentric spherical caps face each other, 36 discs on
-# each, in rings of 6, 12 and 18; ring radii make the arc between the centers
-# of neighboring discs LEV_SPACING. The emitters with x > 0, on both caps,
-# are driven in antiphase with the rest: a stationary twin trap.
+# A TinyLev-like single-axis levitator with a reflector, on a geometry of this
+# script's own: the paper (Marzo et al., 2017) could not be read, so no number
+# below is taken from it. A spherical cap of 36 discs, in rings of 6, 12 and
+# 18, faces +z; ring radii make the arc between the centers of neighboring
+# discs LEV_SPACING. The emitters with x > 0 are driven in antiphase with the
+# rest: a stationary twin trap. A flat rigid reflector faces it above the
+# center of the cap. Height and radius of the reflector were chosen on runs
+# kept out of this script (PR #66): 13, 15 and 17 mm, contrast of the
+# fringes on the trap 0.33, 0.48 and 0.31; radius 30 against 40 mm, |p| and U
+# within 3 and 4 percent in L2 and the minima of U in the same places.
 LEV_CURVATURE = 60e-3  # radius of the sphere the disc centers sit on
 LEV_DISC_RADIUS = 5e-3  # a 10 mm transducer
 LEV_RINGS = (6, 12, 18)
 LEV_SPACING = 11e-3
 LEV_PITCH = WAVELENGTH / 8
-# The second row: the cap below faces a flat rigid disc where the cap above
-# was, of a radius that covers it.
-REFLECTOR_Z = 50e-3
-REFLECTOR_RADIUS = 35e-3
+REFLECTOR_Z = 15e-3  # above the center of curvature of the cap
+REFLECTOR_RADIUS = 30e-3
+# The xz plane of the maps: the trap of the emitters alone peaks at z = -8 mm,
+# and the plane stops 1 mm short of the reflector.
+LEV_HALF_WIDTH = 15e-3
+LEV_Z = (-33e-3, REFLECTOR_Z - 1e-3)
 
 
 def levitator_emitters():
-    """Centers and axes of the 72 discs; each axis points at the center."""
+    """Centers and axes of the 36 discs; each axis points at the center."""
     centers = []
-    for side in (1, -1):  # the cap below, facing +z, then the one above
-        for count in LEV_RINGS:
-            polar = np.arcsin(count * LEV_SPACING / (2 * np.pi * LEV_CURVATURE))
-            # No disc on the plane x = 0, so that the twin trap splits the
-            # emitters in two mirror halves: a ring whose count is a multiple
-            # of 4 would put one at 90 degrees, so it turns half a step.
-            turn = np.pi / count if count % 4 == 0 else 0.0
-            azimuth = 2 * np.pi * np.arange(count) / count + turn
-            centers.append(
-                LEV_CURVATURE
-                * np.column_stack(
-                    [
-                        np.sin(polar) * np.cos(azimuth),
-                        np.sin(polar) * np.sin(azimuth),
-                        -side * np.full(count, np.cos(polar)),
-                    ]
-                )
+    for count in LEV_RINGS:
+        polar = np.arcsin(count * LEV_SPACING / (2 * np.pi * LEV_CURVATURE))
+        # No disc on the plane x = 0, so that the twin trap splits the
+        # emitters in two mirror halves: a ring whose count is a multiple of
+        # 4 would put one at 90 degrees, so it turns half a step.
+        turn = np.pi / count if count % 4 == 0 else 0.0
+        azimuth = 2 * np.pi * np.arange(count) / count + turn
+        centers.append(
+            LEV_CURVATURE
+            * np.column_stack(
+                [
+                    np.sin(polar) * np.cos(azimuth),
+                    np.sin(polar) * np.sin(azimuth),
+                    -np.full(count, np.cos(polar)),
+                ]
             )
+        )
     centers = np.concatenate(centers)
     return centers, -centers / LEV_CURVATURE
 
 
-def placed(discs, weights, radius, pitch):
-    """Sources and strengths of equal discs, each solved on its own.
-
-    No coupling between surfaces. The discs are equal, so the strengths of
-    one disc solved alone serve them all: placing a disc moves its nodes
-    rigidly and keeps their order. Checked on the last disc, solved where it
-    stands.
-    """
-    alone = arf.Radiator(mesh.circle(radius, pitch), 1.0, KF, AIR)
-    positions, strengths = [], []
-    for disc, weight in zip(discs, weights, strict=True):
-        layer = arf.Source(disc.points, disc.normals, disc.tangents, disc.cell_areas)
-        positions.append(layer.positions)
-        strengths.append(weight * alone.strengths)
-    here = arf.Radiator(discs[-1], 1.0, KF, AIR).strengths
-    assert np.allclose(here, alone.strengths, rtol=1e-10, atol=0)
-    return np.concatenate(positions), np.concatenate(strengths)
-
-
 def levitator():
-    """The 72 discs, their phases, and the sources and strengths of all."""
+    """The 36 emitters and the reflector, solved as one coupled system.
+
+    Returns the surfaces, the phase of each emitter, the radiator, and the
+    slice of the sources of each surface, in the order of the surfaces.
+    """
     centers, axes = levitator_emitters()
     discs = [
         mesh.circle(LEV_DISC_RADIUS, LEV_PITCH, center=center, axis=axis)
         for center, axis in zip(centers, axes, strict=True)
     ]
+    plate = mesh.circle(
+        REFLECTOR_RADIUS, LEV_PITCH, center=(0, 0, REFLECTOR_Z), axis=(0, 0, -1)
+    )
     phases = np.where(centers[:, 0] > 0, -1.0, 1.0).astype(complex)  # twin trap
-    sources, strengths = placed(discs, phases, LEV_DISC_RADIUS, LEV_PITCH)
-    return discs, phases, sources, strengths
+    surfaces = [*zip(discs, phases, strict=True), (plate, 0.0)]
+    rad = arf.Radiator.from_surfaces(surfaces, KF, AIR)
+    edges = np.cumsum([0] + [len(s) for s, _ in surfaces])
+    parts = [slice(a, b) for a, b in zip(edges[:-1], edges[1:], strict=True)]
+    print(
+        f"levitator: {len(discs)} discs of N = {len(discs[0])} and a reflector "
+        f"of N = {len(plate)}, {len(rad.strengths)} sources, coupled"
+    )
+    return discs, plate, phases, rad, parts
 
 
 def summed_fields(sources, strengths, points):
-    """p, U and F_z of every emitter at once, Gor'kov on the summed field."""
+    """p, U and F_z of all the sources at once, Gor'kov on the summed field."""
     p = np.empty(len(points), dtype=complex)
     U = np.empty(len(points))
     Fz = np.empty(len(points))
@@ -751,110 +751,113 @@ def summed_fields(sources, strengths, points):
     return p, U, Fz
 
 
-def reflector_levitator():
-    """The cap below and a flat rigid reflector in place of the cap above.
+def minima_of_u(X, Z, U):
+    """Local minima of U on the plane, deepest first: (U, x, z)."""
+    from scipy.ndimage import minimum_filter
 
-    Unlike the twin trap, this one is coupled: the 36 emitters and the
-    reflector are solved as one system by `Radiator.from_surfaces`, which is
-    how a passive surface reflects. All emitters in phase.
-    """
-    centers, axes = levitator_emitters()
-    below = centers[:, 2] < 0
-    discs = [
-        mesh.circle(LEV_DISC_RADIUS, LEV_PITCH, center=center, axis=axis)
-        for center, axis in zip(centers[below], axes[below], strict=True)
-    ]
-    plate = mesh.circle(
-        REFLECTOR_RADIUS, LEV_PITCH, center=(0, 0, REFLECTOR_Z), axis=(0, 0, -1)
-    )
-    phases = np.ones(len(discs), dtype=complex)
-    surfaces = [*zip(discs, phases, strict=True), (plate, 0.0)]
-    rad = arf.Radiator.from_surfaces(surfaces, KF, AIR)
+    lowest = (U == minimum_filter(U, size=5, mode="nearest")) & (U < 0)
+    return sorted((U[i, j], X[i, j], Z[i, j]) for i, j in np.argwhere(lowest))
+
+
+def overview():
+    """The levitator in 3D, |p| on its xz plane, and F_z | U there."""
+    discs, plate, phases, rad, parts = levitator()
+    sources, strengths = rad.source.positions, rad.strengths
+
+    # Gor'kov is not linear: the sum of the potentials of each surface is not
+    # U of the summed field
+    probe = np.array([[2e-3, 0.0, 1e-3]])
+    f = arf.Field(probe, sources, KF, AIR)
+    U_sum = gorkov.potential(f.pressure(strengths), f.velocity(strengths), EPS, AIR)
+    U_each = 0.0
+    for part in parts:
+        one = arf.Field(probe, sources[part], KF, AIR)
+        U_each += gorkov.potential(
+            one.pressure(strengths[part]), one.velocity(strengths[part]), EPS, AIR
+        )
     print(
-        f"reflector levitator: {len(discs)} discs and a reflector of N = "
-        f"{len(plate)}, {len(rad.strengths)} sources, coupled"
+        f"U at (2, 0, 1) mm: of the summed field {1e9 * U_sum[0]:.2f} nJ, "
+        f"sum of the {len(parts)} potentials {1e9 * U_each[0]:.2f} nJ"
     )
-    return discs, phases, plate, rad.source.positions, rad.strengths
 
-
-def overview_row(fig, grid, row, discs, phases, sources, strengths, title, plate):
-    """One row of the overview: 3D geometry, |p|, and F_z | U on the xz plane."""
-    from matplotlib.colors import Normalize
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-
-    half_width, half_height = 15e-3, 45e-3
-    width = 2 * round(half_width / MAP_STEP) * MAP_STEP
-    points, X, Z = xz_plane(width, 2 * half_height, MAP_STEP, 0.0)
+    width = 2 * round(LEV_HALF_WIDTH / MAP_STEP) * MAP_STEP
+    height = LEV_Z[1] - LEV_Z[0]
+    points, X, Z = xz_plane(width, height, MAP_STEP, (LEV_Z[0] + LEV_Z[1]) / 2)
     p, U, Fz = summed_fields(sources, strengths, points)
     pressure = np.abs(p).reshape(X.shape)
-    potential = U.reshape(X.shape)
-    force = Fz.reshape(X.shape)
+    potential = 1e9 * U.reshape(X.shape)  # nJ
+    force = 1e6 * Fz.reshape(X.shape)  # uN
     left = X[:, 0] < 0
-    hw, hh = 1e3 * half_width, 1e3 * half_height
+    found = minima_of_u(X, Z, potential)
+    print("deepest minima of U, nJ at (x, z) mm:")
+    for u, x, z in found[:6]:
+        print(f"  {u:7.2f} at ({1e3 * x:6.2f}, {1e3 * z:6.2f})")
+    axis = [row for row in found if abs(row[1]) < MAP_STEP]
+    print(
+        f"  deepest on the axis: {axis[0][0]:.2f} nJ at z = {1e3 * axis[0][2]:.2f} mm"
+    )
 
-    # 1. the geometry, each disc colored by the phase of its emitter
-    ax = fig.add_subplot(grid[row : row + 2, 0], projection="3d")
-    norm = Normalize(-np.pi, np.pi)
+    fig = plt.figure(figsize=(14, 6.4), layout="constrained", **BACKGROUND)
+    grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.5, 1, 1))
+
+    # 1. the point sources: the emitters' by phase, the reflector's in gray
+    ax = fig.add_subplot(grid[:, 0], projection="3d")
     cmap = plt.get_cmap("twilight")
-    rim = np.linspace(0, 2 * np.pi, 33)
+    emitter = np.concatenate(
+        [np.full(len(d), ph) for d, ph in zip(discs, phases, strict=True)]
+    )
+    at = 1e3 * sources
+    for value, label in ((1.0, "phase 0"), (-1.0, "phase π")):
+        rows = np.flatnonzero(np.isclose(emitter, value))
+        color = cmap((np.angle(value) + np.pi) / (2 * np.pi))
+        ax.scatter(
+            *at[rows].T,
+            s=2,
+            color=color,
+            edgecolors="0.2",
+            linewidths=0.1,
+            label=label,
+            depthshade=False,
+        )
+    ax.scatter(
+        *at[parts[-1]].T,
+        s=0.5,
+        color="0.5",
+        alpha=0.3,
+        label="reflector",
+        depthshade=False,
+    )
+    hw = 1e3 * LEV_HALF_WIDTH
+    z0, z1 = 1e3 * LEV_Z[0], 1e3 * LEV_Z[1]
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-    def outline(center, normal, radius):
-        u = np.cross(normal, [0.0, 1.0, 0.0] if abs(normal[1]) < 0.9 else [1, 0, 0])
-        u /= np.linalg.norm(u)
-        w = np.cross(normal, u)
-        return 1e3 * (
-            center + radius * (np.cos(rim)[:, None] * u + np.sin(rim)[:, None] * w)
-        )
-
-    for disc, phase in zip(discs, phases, strict=True):
-        ring = outline(disc.points.mean(axis=0), disc.normals[0], LEV_DISC_RADIUS)
-        ax.add_collection3d(
-            Poly3DCollection(
-                [ring],
-                facecolor=cmap(norm(np.angle(phase))),
-                edgecolor="0.2",
-                linewidths=0.3,
-            )
-        )
-    if plate is not None:
-        ring = outline(plate.points.mean(axis=0), plate.normals[0], REFLECTOR_RADIUS)
-        ax.add_collection3d(
-            Poly3DCollection([ring], facecolor="0.6", edgecolor="0.2", linewidths=0.5)
-        )
     ax.add_collection3d(
         Poly3DCollection(
-            [[(-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hh), (-hw, 0, hh)]],
+            [[(-hw, 0, z0), (hw, 0, z0), (hw, 0, z1), (-hw, 0, z1)]],
             facecolor=(0.3, 0.6, 0.4, 0.25),
             edgecolor="0.3",
         )
     )
-    lim = 1e3 * LEV_CURVATURE
-    ax.set_xlim(-lim * 0.7, lim * 0.7)
-    ax.set_ylim(-lim * 0.7, lim * 0.7)
-    ax.set_zlim(-lim, lim)
-    ax.set_box_aspect((0.7, 0.7, 1))
+    reach = 1e3 * REFLECTOR_RADIUS
+    ax.set_xlim(-reach, reach)
+    ax.set_ylim(-reach, reach)
+    ax.set_zlim(-1e3 * LEV_CURVATURE, 1e3 * REFLECTOR_Z + 5)
+    ax.set_box_aspect((1, 1, 1.2))
+    ax.set_xticks([-30, 0, 30])
+    ax.set_yticks([-30, 0, 30])
+    ax.set_zticks([-60, -30, 0])
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("y (mm)")
     ax.set_zlabel("z (mm)")
     ax.view_init(elev=18, azim=-60)
-    ax.set_title(title, fontsize=10)
-    bar = fig.colorbar(
-        plt.cm.ScalarMappable(norm=norm, cmap=cmap),
-        ax=ax,
-        shrink=0.5,
-        label="phase (rad)",
-        ticks=[-np.pi, 0, np.pi],
-    )
-    bar.ax.set_yticklabels(["-π", "0", "π"])
+    ax.legend(loc="upper left", markerscale=4, fontsize=8, frameon=False)
+    ax.set_title("36 emitters as a twin trap, and a reflector", fontsize=10)
 
     # 2. |p| on the whole plane
-    ax = fig.add_subplot(grid[row, 1])
-    mp = image(ax, X, Z, pressure, PRESSURE)
+    ax = fig.add_subplot(grid[0, 1])
+    mp = image(ax, X, Z, pressure, PRESSURE, vmin=0)
     fig.colorbar(
-        mp,
-        cax=fig.add_subplot(grid[row + 1, 1]),
-        orientation="horizontal",
-        label="|p| (Pa)",
+        mp, cax=fig.add_subplot(grid[1, 1]), orientation="horizontal", label="|p| (Pa)"
     )
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
@@ -862,7 +865,7 @@ def overview_row(fig, grid, row, discs, phases, sources, strengths, title, plate
     ax.set_title("xz plane: |p|", fontsize=10)
 
     # 3. F_z on the left of the axis, U on the right; the field is symmetric
-    ax = fig.add_subplot(grid[row, 2])
+    ax = fig.add_subplot(grid[0, 2])
     limit = np.abs(force[left]).max()
     mf = image(ax, X[left], Z[left], force[left], FORCE, vmin=-limit, vmax=limit)
     limit = np.abs(potential[~left]).max()
@@ -870,76 +873,20 @@ def overview_row(fig, grid, row, discs, phases, sources, strengths, title, plate
         ax, X[~left], Z[~left], potential[~left], POTENTIAL, vmin=-limit, vmax=limit
     )
     # Two bars, close together under the map
-    bars = grid[row + 1, 2].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
+    bars = grid[1, 2].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
     for cax, drawn, label in (
-        (fig.add_subplot(bars[1]), mf, "F_z (N)"),
-        (fig.add_subplot(bars[3]), mu, "U (J)"),
+        (fig.add_subplot(bars[1]), mf, "F_z (µN)"),
+        (fig.add_subplot(bars[3]), mu, "U (nJ)"),
     ):
         fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
-        cax.xaxis.get_offset_text().set_fontsize(8)
         cax.tick_params(labelsize=8)
     ax.set_xlim(-hw, hw)
-    ax.set_ylim(-hh, hh)
+    ax.set_ylim(z0, z1)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
     ax.set_aspect("equal")
     ax.set_title("xz plane, EPS bead: F_z  |  Gor'kov U", fontsize=10)
-
-
-def overview():
-    """Two rows: the twin trap, uncoupled, and a cap facing a reflector, coupled.
-
-    Each row shows the levitator in 3D, |p| on its xz plane, and F_z | U
-    there.
-    """
-    discs, phases, sources, strengths = levitator()
-    per_disc = len(discs[0])
-    print(f"levitator: {len(discs)} discs of N = {per_disc}, {len(sources)} sources")
-
-    # Gor'kov is not linear: the sum of 72 potentials is not U of the sum
-    probe = np.array([[2e-3, 0.0, 1e-3]])
-    f = arf.Field(probe, sources, KF, AIR)
-    U_sum = gorkov.potential(f.pressure(strengths), f.velocity(strengths), EPS, AIR)
-    U_each = 0.0
-    for k in range(len(discs)):
-        rows = slice(k * per_disc, (k + 1) * per_disc)
-        one = arf.Field(probe, sources[rows], KF, AIR)
-        U_each += gorkov.potential(
-            one.pressure(strengths[rows]), one.velocity(strengths[rows]), EPS, AIR
-        )
-    print(
-        f"U at (2, 0, 1) mm: of the summed field {U_sum[0]:.3e} J, "
-        f"sum of the 72 potentials {U_each[0]:.3e} J"
-    )
-
-    fig = plt.figure(figsize=(15, 12.4), layout="constrained", **BACKGROUND)
-    grid = fig.add_gridspec(
-        4, 3, height_ratios=(1, 0.04, 1, 0.04), width_ratios=(1.6, 1, 1)
-    )
-    overview_row(
-        fig,
-        grid,
-        0,
-        discs,
-        phases,
-        sources,
-        strengths,
-        "72 emitters, colored by phase: a twin trap",
-        None,
-    )
-    ref_discs, ref_phases, plate, ref_sources, ref_strengths = reflector_levitator()
-    overview_row(
-        fig,
-        grid,
-        2,
-        ref_discs,
-        ref_phases,
-        ref_sources,
-        ref_strengths,
-        "36 emitters and a rigid reflector, coupled",
-        plate,
-    )
-    save(fig, "overview.png", dpi=90)
+    save(fig, "overview.png", dpi=100)
 
 
 def main():
