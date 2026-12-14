@@ -706,10 +706,9 @@ def meshes_figure():
 # between the centers of neighboring discs LEV_SPACING. The emitters with
 # x > 0 are driven in antiphase with the rest: a stationary twin trap. The
 # reflector faces the cap above its center. Height and radius of the
-# reflector were chosen on runs kept out of this script (PR #66): 13, 15 and
-# 17 mm, contrast of the fringes on the trap 0.33, 0.48 and 0.31; radius 30
-# against 40 mm, |p| and U within 3 and 4 percent in L2 and the minima of U
-# in the same places.
+# reflector were chosen on runs kept out of this script; with a radius of
+# 40 mm instead of 30, |p| and U stay within 3 and 4 percent in L2 and the
+# minima of U in the same places.
 LEV_CURVATURE = 60e-3  # radius of the sphere the disc centers sit on
 LEV_DISC_RADIUS = 5e-3  # a 10 mm transducer
 LEV_RINGS = (6, 12, 18)
