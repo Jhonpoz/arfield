@@ -452,7 +452,14 @@ def mark_point(ax, h, v, hollow=False):
 
 
 def phased_array_laws():
-    """|p| of the four laws: three on the xz plane, the vortex on z = 40 mm."""
+    """The array and its phases on top, |p| of each law below.
+
+    Top: the point sources of every piston, seen from +z and colored by the
+    phase of their element. Bottom: |p| on the xz plane, or on z = 40 mm for
+    the vortex. ``+`` marks the focus F, ``x`` the real maximum of |p| on the
+    map of each focal law, and a dashed line joins the center of the array to
+    the shifted F.
+    """
     offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
     cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
     centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
@@ -478,25 +485,72 @@ def phased_array_laws():
     Yt = top.points[:, 1].reshape(top.grid_shape)
     print(f"phased array, {len(discs)} pistons, N = {sum(len(d) for d in discs)}")
 
-    fig, axes = plt.subplots(1, 4, figsize=(16, 5.2), **BACKGROUND)
-    for ax, (title, weights, point) in zip(axes, laws, strict=True):
+    fig, axes = plt.subplots(
+        2, 4, figsize=(16, 9.4), height_ratios=(0.62, 1), **BACKGROUND
+    )
+    edge = (offsets[-1] + ARRAY_RADIUS) * 1e3 + 1
+    for column, (title, weights, point) in enumerate(laws):
         surfaces = list(zip(discs, weights, strict=True))
         rad = arf.Radiator.from_surfaces(surfaces, KF, AIR)
+
+        ax = axes[0, column]
+        sources = rad.source.positions * 1e3
+        dots = ax.scatter(
+            sources[:, 0],
+            sources[:, 1],
+            c=np.angle(rad.v0),
+            s=3,
+            cmap="twilight",
+            vmin=-np.pi,
+            vmax=np.pi,
+            linewidths=0,
+        )
+        bar = fig.colorbar(dots, ax=ax, label="phase (rad)", ticks=[-np.pi, 0, np.pi])
+        bar.ax.set_yticklabels(["-π", "0", "π"])
+        ax.set_xlim(-edge, edge)
+        ax.set_ylim(-edge, edge)
+        ax.set_aspect("equal")
+        ax.set_xlabel("x (mm)")
+        ax.set_ylabel("y (mm)")
+        ax.set_title(title, fontsize=10)
+
+        ax = axes[1, column]
         vortex = title.startswith("Vortex")
         grid, H, V = (top.points, Xt, Yt) if vortex else (points, X, Z)
         p, _, _ = evaluate(rad, grid)
-        show_map(fig, ax, H, V, np.abs(p).reshape(H.shape), PRESSURE, "|p| (Pa)")
+        magnitude = np.abs(p).reshape(H.shape)
+        show_map(fig, ax, H, V, magnitude, PRESSURE, "|p| (Pa)")
+        if title.startswith("Shifted"):
+            # From the center of the array to F, cut at the edge of the map
+            ax.plot([0, point[0] * 1e3], [0, point[2] * 1e3], "--", color="0.2", lw=1)
+            ax.set_ylim(V.min() * 1e3, V.max() * 1e3)
+        if title in ("Focus on the axis", "Shifted focus"):
+            peak = np.unravel_index(np.argmax(magnitude), magnitude.shape)
+            for color, size, width in (("white", 10, 2.5), ("black", 8, 1)):
+                ax.plot(
+                    H[peak] * 1e3,
+                    V[peak] * 1e3,
+                    "x",
+                    color=color,
+                    ms=size,
+                    mew=width,
+                    zorder=4 if color == "white" else 5,
+                )
+            print(
+                f"{title}: maximum of |p| at x = {H[peak] * 1e3:.1f} mm, "
+                f"z = {V[peak] * 1e3:.1f} mm"
+            )
         mark_point(ax, point[0], point[1] if vortex else point[2], hollow=vortex)
         if vortex:
             ax.set_ylabel("y (mm)")
-        ax.set_title(title, fontsize=10)
     fig.suptitle(
-        f"{ARRAY_SIDE} x {ARRAY_SIDE} pistons in z = 0, 40 kHz in air; "
-        "+ (o on the vortex) marks the focus F",
+        f"{ARRAY_SIDE} x {ARRAY_SIDE} pistons in z = 0, 40 kHz in air: the point "
+        "sources colored by phase (top) and |p| (bottom); + (o on the vortex) "
+        "marks the focus F, x the maximum of |p|",
         fontsize=11,
     )
     fig.tight_layout()
-    save(fig, "phased_array_laws.png", dpi=180)  # wide: 2880 px at 180 dpi
+    save(fig, "phased_array_laws.png", dpi=100)
 
 
 # --------------------------------------------------------------------------
