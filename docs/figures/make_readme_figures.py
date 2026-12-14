@@ -479,7 +479,7 @@ def phased_array_laws():
             ARRAY_FOCUS,
         ),
     )
-    points, X, Z = xz_plane(60e-3, 75e-3, MAP_STEP, 42.5e-3)
+    points, X, Z = xz_plane(80e-3, 75e-3, MAP_STEP, 42.5e-3)
     top = mesh.rectangle(60e-3, 60e-3, MAP_STEP, MAP_STEP, center=(0, 0, 40e-3))
     Xt = top.points[:, 0].reshape(top.grid_shape)
     Yt = top.points[:, 1].reshape(top.grid_shape)

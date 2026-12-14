@@ -25,19 +25,20 @@ and the tests run those scripts.
 
 ## What `arfield` does, and what it does not
 
-`arfield` is a Python implementation of the equivalent source method, also
-known as the method of fundamental solutions or wave superposition, for
-radiating surfaces, with Gor'kov radiation-force analysis for the design of
-acoustic traps. It is not a new method: it is an open, validated and
-documented implementation of published methods. Its formulation follows the
-version known in ultrasonics as the distributed point source method (DPSM;
-Placko and Kundu, 2007).
+`arfield` is a Python simulator of the acoustic field of radiating surfaces,
+with Gor'kov radiation-force analysis for the design of acoustic traps. It
+builds on a well-established method, the equivalent source method (also known
+as the method of fundamental solutions, or wave superposition), in the
+formulation known in ultrasonics as the distributed point source method (DPSM;
+Placko and Kundu, 2007), and provides an open, validated and documented
+implementation of it.
 
-Two things differ from that formulation. Each collocation point is offset
-tangentially within its cell, so that the prescribed velocity is reproduced
-without the amplitude-scaling step the original method needs. And curved
-surfaces are meshed directly on the surface with equal area per node, never by
-projection from a plane.
+It adds two things to that formulation. A closed-form rule places each
+collocation point at a tangential offset within its cell, so that one
+evaluation of each source's own field reproduces its average over a disc of the
+cell's area, and the amplitude-scaling step of the original method is no longer
+needed. And curved surfaces are meshed directly on the surface with equal area
+per node, never by projection from a plane.
 
 You describe a radiating surface and its normal velocity; `arfield` places
 point sources behind it, solves for their strengths, and gives you pressure,
@@ -521,9 +522,8 @@ the plane `z = 40 mm`. The cross `+`, or the ring on the vortex, marks `F`; the
 the array to `F`. A maximum nearer the array than `F` is the focal shift of an
 aperture this small, as with the single cap. The pitch is 10.5 mm, 1.22 λ, above
 λ, so the array has grating lobes: on `z = 40 mm` they leave replicas of the
-spot at `x = ±31.5 mm`, 0.28 of the focus, with the law on the axis, just
-outside its panel, which ends at `±30 mm`; and one at `x = -27.9 mm`, 0.57,
-with the shifted law, the lobe at the left of its panel.*
+spot at `x = ±31.5 mm`, 0.28 of the focus, with the law on the axis, and one at
+`x = -27.9 mm`, 0.57, with the shifted law.*
 
 The script checks the laws and prints the checks. At `F` the contributions of
 the 16 elements arrive within 4.5 degrees of each other (210 without a law),
