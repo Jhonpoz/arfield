@@ -699,16 +699,17 @@ def meshes_figure():
 # the overview figure of the README
 # --------------------------------------------------------------------------
 
-# A TinyLev-like single-axis levitator with a reflector, on a geometry of this
-# script's own: the paper (Marzo et al., 2017) could not be read, so no number
-# below is taken from it. A spherical cap of 36 discs, in rings of 6, 12 and
-# 18, faces +z; ring radii make the arc between the centers of neighboring
-# discs LEV_SPACING. The emitters with x > 0 are driven in antiphase with the
-# rest: a stationary twin trap. A flat rigid reflector faces it above the
-# center of the cap. Height and radius of the reflector were chosen on runs
-# kept out of this script (PR #66): 13, 15 and 17 mm, contrast of the
-# fringes on the trap 0.33, 0.48 and 0.31; radius 30 against 40 mm, |p| and U
-# within 3 and 4 percent in L2 and the minima of U in the same places.
+# A single-axis levitator: a cap of 36 emitters, like one half of TinyLev
+# (Marzo et al., 2017), facing a flat rigid reflector, on a geometry of this
+# script's own: the paper could not be read, so no number below is taken from
+# it. The cap, in rings of 6, 12 and 18, faces +z; ring radii make the arc
+# between the centers of neighboring discs LEV_SPACING. The emitters with
+# x > 0 are driven in antiphase with the rest: a stationary twin trap. The
+# reflector faces the cap above its center. Height and radius of the
+# reflector were chosen on runs kept out of this script (PR #66): 13, 15 and
+# 17 mm, contrast of the fringes on the trap 0.33, 0.48 and 0.31; radius 30
+# against 40 mm, |p| and U within 3 and 4 percent in L2 and the minima of U
+# in the same places.
 LEV_CURVATURE = 60e-3  # radius of the sphere the disc centers sit on
 LEV_DISC_RADIUS = 5e-3  # a 10 mm transducer
 LEV_RINGS = (6, 12, 18)

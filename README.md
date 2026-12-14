@@ -30,10 +30,11 @@ the method fails.
   <img src="docs/figures/overview.png" alt="A twin trap of 36 emitters facing a rigid reflector" width="860">
 </p>
 
-*A TinyLev-like single-axis levitator (Marzo et al., 2017), on a geometry of
-the figure script's own, at 40 kHz in air: a cap of 36 emitters, 10 mm discs in
-rings of 6, 12 and 18 on a sphere of 60 mm radius, facing a flat rigid reflector
-of 30 mm radius 15 mm above the center of the sphere. The emitters with `x > 0`
+*A single-axis levitator at 40 kHz in air: a cap of 36 emitters, like one half
+of TinyLev (Marzo et al., 2017) but on a geometry of the figure script's own,
+facing a flat rigid reflector. The emitters are 10 mm discs in rings of 6, 12
+and 18 on a sphere of 60 mm radius; the reflector, of 30 mm radius, sits 15 mm
+above the center of the sphere. The emitters with `x > 0`
 are driven in antiphase with the rest, a stationary twin trap; emitters and
 reflector are solved as one coupled system. Left: the point sources, the
 emitters' by phase. Middle: `|p|` on the xz plane. Right, on the same plane,
