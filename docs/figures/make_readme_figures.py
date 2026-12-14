@@ -121,9 +121,25 @@ def l2_of_magnitude(p_num, p_ref):
     return np.linalg.norm(np.abs(p_num) - np.abs(p_ref)) / np.linalg.norm(p_ref)
 
 
-def save(fig, name, dpi=DPI):
+def save(fig, name, dpi=DPI, optimize=False):
+    """Write the figure as PNG.
+
+    ``optimize`` drops the alpha channel, opaque anyway on a white
+    background, and lets Pillow compress harder: lossless, and smaller.
+    """
     path = OUT / name
-    fig.savefig(path, dpi=dpi, **BACKGROUND)
+    if optimize:
+        from io import BytesIO
+
+        from PIL import Image
+
+        buffer = BytesIO()
+        fig.savefig(buffer, format="png", dpi=dpi, **BACKGROUND)
+        buffer.seek(0)
+        with Image.open(buffer) as drawn:
+            drawn.convert("RGB").save(path, optimize=True, dpi=(dpi, dpi))
+    else:
+        fig.savefig(path, dpi=dpi, **BACKGROUND)
     plt.close(fig)
     print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB")
 
@@ -797,7 +813,11 @@ def overview():
         f"  deepest on the axis: {axis[0][0]:.2f} nJ at z = {1e3 * axis[0][2]:.2f} mm"
     )
 
-    fig = plt.figure(figsize=(14, 6.4), layout="constrained", **BACKGROUND)
+    # Publication size: a double column, 7.2 in wide, at the 300 dpi of the
+    # other figures, with the fonts to match
+    plt.rcParams.update({"font.size": 7, "axes.titlesize": 7.5})
+    fig = plt.figure(figsize=(7.2, 3.3), layout="constrained", **BACKGROUND)
+    fig.get_layout_engine().set(wspace=0.08)
     grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.5, 1, 1))
 
     # 1. the point sources: the emitters' by phase, the reflector's in gray.
@@ -814,11 +834,11 @@ def overview():
     ):
         rows = np.flatnonzero(np.isclose(emitter, value))
         ax.scatter(
-            *at[rows].T, s=5, color=color, linewidths=0, label=label, depthshade=False
+            *at[rows].T, s=1.2, color=color, linewidths=0, label=label, depthshade=False
         )
     ax.scatter(
         *at[parts[-1]].T,
-        s=1,
+        s=0.3,
         color="0.55",
         alpha=0.25,
         linewidths=0,
@@ -832,8 +852,9 @@ def overview():
     ax.add_collection3d(
         Poly3DCollection(
             [[(-hw, 0, z0), (hw, 0, z0), (hw, 0, z1), (-hw, 0, z1)]],
-            facecolor=(0.3, 0.6, 0.4, 0.25),
-            edgecolor="0.3",
+            facecolor=(0.2, 0.55, 0.35, 0.45),
+            edgecolor="0.1",
+            linewidths=0.8,
         )
     )
     reach = 40.0  # mm, past the outer ring of discs
@@ -846,10 +867,10 @@ def overview():
     ax.set_zticks([-60, -30, 0])
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("y (mm)")
-    ax.set_zlabel("z (mm)")
+    ax.set_zlabel("z (mm)", labelpad=-2)
     ax.view_init(elev=18, azim=-60)
-    ax.legend(loc="upper left", markerscale=4, fontsize=8, frameon=False)
-    ax.set_title("36 emitters as a twin trap, and a reflector", fontsize=10)
+    ax.legend(loc="upper left", markerscale=4, frameon=False)
+    ax.set_title("36 emitters as a twin trap, and a reflector")
 
     # 2. |p| on the whole plane
     ax = fig.add_subplot(grid[0, 1])
@@ -860,7 +881,7 @@ def overview():
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
     ax.set_aspect("equal")
-    ax.set_title("xz plane: |p|", fontsize=10)
+    ax.set_title("xz plane: |p|")
 
     # 3. F_z on the left of the axis, U on the right; the field is symmetric
     ax = fig.add_subplot(grid[0, 2])
@@ -877,14 +898,15 @@ def overview():
         (fig.add_subplot(bars[3]), mu, "U (nJ)"),
     ):
         fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
-        cax.tick_params(labelsize=8)
+        cax.tick_params(labelsize=6)
     ax.set_xlim(-hw, hw)
     ax.set_ylim(z0, z1)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
     ax.set_aspect("equal")
-    ax.set_title("xz plane, EPS bead: F_z  |  Gor'kov U", fontsize=10)
-    save(fig, "overview.png", dpi=100)
+    ax.set_title("EPS bead: F_z  |  Gor'kov U")
+    save(fig, "overview.png", optimize=True)
+    plt.rcdefaults()
 
 
 def main():
