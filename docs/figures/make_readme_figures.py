@@ -464,21 +464,6 @@ def phased_array():
     return offsets, centers, discs, focal_law
 
 
-def array_focus_map():
-    """|p| of the law focused on the axis, on the xz plane of example 4.
-
-    Each piston solved on its own and the fields summed, without coupling,
-    unlike example 4, which couples the 16.
-    """
-    _, _, discs, focal_law = phased_array()
-    sources, strengths = placed(
-        discs, focal_law(ARRAY_FOCUS), ARRAY_RADIUS, ARRAY_PITCH
-    )
-    points, X, Z = xz_plane(60e-3, 75e-3, MAP_STEP, 42.5e-3)
-    p, _ = summed_fields(sources, strengths, points)
-    return X, Z, np.abs(p).reshape(X.shape)
-
-
 def phased_array_laws():
     """The array and its phases on top, |p| of each law below.
 
@@ -747,20 +732,23 @@ def levitator():
 
 
 def summed_fields(sources, strengths, points):
-    """p, v of every emitter at once, then U on the summed field."""
+    """p, U and F_z of every emitter at once, Gor'kov on the summed field."""
     p = np.empty(len(points), dtype=complex)
     U = np.empty(len(points))
-    for start in range(0, len(points), CHUNK // 2):
-        rows = slice(start, start + CHUNK // 2)
+    Fz = np.empty(len(points))
+    for start in range(0, len(points), CHUNK // 4):
+        rows = slice(start, start + CHUNK // 4)
         f = arf.Field(points[rows], sources, KF, AIR)
         pc, vc = f.pressure(strengths), f.velocity(strengths)
+        dvc = f.velocity_gradient(strengths)
         p[rows] = pc
         U[rows] = gorkov.potential(pc, vc, EPS, AIR)
-    return p, U
+        Fz[rows] = gorkov.force(pc, vc, dvc, KF, EPS, AIR)[:, 2]
+    return p, U, Fz
 
 
 def overview():
-    """Three panels: the levitator in 3D, |p | U on its xz plane, the array."""
+    """Three panels: the levitator in 3D, |p| on its xz plane, F_z | U there."""
     from matplotlib.colors import Normalize
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
@@ -793,13 +781,14 @@ def overview():
     half_width, half_height = 15e-3, 45e-3
     width = 2 * round(half_width / MAP_STEP) * MAP_STEP
     points, X, Z = xz_plane(width, 2 * half_height, MAP_STEP, 0.0)
-    p, U = summed_fields(sources, strengths, points)
+    p, U, Fz = summed_fields(sources, strengths, points)
     pressure = np.abs(p).reshape(X.shape)
     potential = U.reshape(X.shape)
+    force = Fz.reshape(X.shape)
     left = X[:, 0] < 0
 
     fig = plt.figure(figsize=(15, 6.2), layout="constrained", **BACKGROUND)
-    grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.25, 1, 1))
+    grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.6, 1, 1))
 
     # 1. the geometry, each disc colored by the phase of its emitter
     ax = fig.add_subplot(grid[:, 0], projection="3d")
@@ -850,17 +839,29 @@ def overview():
     )
     bar.ax.set_yticklabels(["-π", "0", "π"])
 
-    # 2. |p| on the left of the axis, U on the right
+    # 2. |p| on the whole plane
     ax = fig.add_subplot(grid[0, 1])
-    mp = image(ax, X[left], Z[left], pressure[left], PRESSURE)
+    mp = image(ax, X, Z, pressure, PRESSURE)
+    fig.colorbar(
+        mp, cax=fig.add_subplot(grid[1, 1]), orientation="horizontal", label="|p| (Pa)"
+    )
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    ax.set_title("xz plane: |p|", fontsize=10)
+
+    # 3. F_z on the left of the axis, U on the right; the trap is symmetric
+    ax = fig.add_subplot(grid[0, 2])
+    limit = np.abs(force[left]).max()
+    mf = image(ax, X[left], Z[left], force[left], FORCE, vmin=-limit, vmax=limit)
     limit = np.abs(potential[~left]).max()
     mu = image(
         ax, X[~left], Z[~left], potential[~left], POTENTIAL, vmin=-limit, vmax=limit
     )
     # Two bars, close together under the map
-    bars = grid[1, 1].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
+    bars = grid[1, 2].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
     for cax, drawn, label in (
-        (fig.add_subplot(bars[1]), mp, "|p| (Pa)"),
+        (fig.add_subplot(bars[1]), mf, "F_z (N)"),
         (fig.add_subplot(bars[3]), mu, "U (J)"),
     ):
         fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
@@ -871,20 +872,7 @@ def overview():
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("z (mm)")
     ax.set_aspect("equal")
-    ax.set_title("xz plane: |p|  |  Gor'kov U, EPS bead", fontsize=10)
-
-    # 3. the phased array, focused on the axis
-    ax = fig.add_subplot(grid[0, 2])
-    Xa, Za, magnitude = array_focus_map()
-    m = image(ax, Xa, Za, magnitude, PRESSURE)
-    fig.colorbar(
-        m, cax=fig.add_subplot(grid[1, 2]), orientation="horizontal", label="|p| (Pa)"
-    )
-    mark_point(ax, ARRAY_FOCUS[0], ARRAY_FOCUS[2])
-    ax.set_xlabel("x (mm)")
-    ax.set_ylabel("z (mm)")
-    ax.set_aspect("equal")
-    ax.set_title("4 x 4 array, focus on the axis", fontsize=10)
+    ax.set_title("xz plane, EPS bead: F_z  |  Gor'kov U", fontsize=10)
     save(fig, "overview.png", dpi=100)
 
 
