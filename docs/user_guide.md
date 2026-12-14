@@ -521,8 +521,9 @@ the plane `z = 40 mm`. The cross `+`, or the ring on the vortex, marks `F`; the
 the array to `F`. A maximum nearer the array than `F` is the focal shift of an
 aperture this small, as with the single cap. The pitch is 10.5 mm, 1.22 λ, above
 λ, so the array has grating lobes: on `z = 40 mm` they leave replicas of the
-spot at `x = ±31.5 mm`, 0.28 of the focus, with the law on the axis, and one at
-`x = -27.9 mm`, 0.57, with the shifted law, the lobe at the left of its panel.*
+spot at `x = ±31.5 mm`, 0.28 of the focus, with the law on the axis, just
+outside its panel, which ends at `±30 mm`; and one at `x = -27.9 mm`, 0.57,
+with the shifted law, the lobe at the left of its panel.*
 
 The script checks the laws and prints the checks. At `F` the contributions of
 the 16 elements arrive within 4.5 degrees of each other (210 without a law),
