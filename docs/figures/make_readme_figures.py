@@ -838,13 +838,13 @@ def overview():
             edgecolor="0.3",
         )
     )
-    reach = 1e3 * REFLECTOR_RADIUS
+    reach = 40.0  # mm, past the outer ring of discs
     ax.set_xlim(-reach, reach)
     ax.set_ylim(-reach, reach)
     ax.set_zlim(-1e3 * LEV_CURVATURE, 1e3 * REFLECTOR_Z + 5)
     ax.set_box_aspect((1, 1, 1.2))
-    ax.set_xticks([-30, 0, 30])
-    ax.set_yticks([-30, 0, 30])
+    ax.set_xticks([-40, 0, 40])
+    ax.set_yticks([-40, 0, 40])
     ax.set_zticks([-60, -30, 0])
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("y (mm)")

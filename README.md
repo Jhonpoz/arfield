@@ -20,19 +20,21 @@ the method fails.
 > [Scope and limitations](#scope-and-limitations) before relying on a result.
 
 <p align="center">
-  <img src="docs/figures/overview.png" alt="A stationary twin trap in a single-axis levitator of 72 emitters" width="860">
+  <img src="docs/figures/overview.png" alt="A twin trap of 36 emitters facing a rigid reflector" width="860">
 </p>
 
 *A TinyLev-like single-axis levitator (Marzo et al., 2017), on a geometry of
-the figure script's own: two caps of 36 emitters each, 10 mm discs in rings of
-6, 12 and 18 on a sphere of 60 mm radius, at 40 kHz in air. Left: the emitters,
-colored by phase; those with `x > 0` in antiphase with the rest make a
-stationary twin trap. Middle: `|p|` on the xz plane. Right, on the same plane,
+the figure script's own, at 40 kHz in air: a cap of 36 emitters, 10 mm discs in
+rings of 6, 12 and 18 on a sphere of 60 mm radius, facing a flat rigid reflector
+of 30 mm radius 15 mm above the center of the sphere. The emitters with `x > 0`
+are driven in antiphase with the rest, a stationary twin trap; emitters and
+reflector are solved as one coupled system. Left: the point sources, the
+emitters' by phase. Middle: `|p|` on the xz plane. Right, on the same plane,
 for a 2 mm expanded polystyrene bead: the axial force `F_z` and the Gor'kov
-potential `U`, taken on the summed field. Each transducer solved on its own and
-the fields summed, without coupling between surfaces. An example, not a
-validated case: see [`validation/`](validation/README.md) for what is
-validated.*
+potential `U`. The bead is trapped off the axis, at `x = ±7 mm`, from
+`z = 3` to `13 mm`: the minima of `U` there are about six times deeper than
+those on the axis. An example, not a validated case: see
+[`validation/`](validation/README.md) for what is validated.*
 
 ## Contents
 
