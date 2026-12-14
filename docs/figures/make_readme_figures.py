@@ -451,6 +451,34 @@ def mark_point(ax, h, v, hollow=False):
     ax.plot(h * 1e3, v * 1e3, color="black", ms=size, mew=1, zorder=5, **style)
 
 
+def phased_array():
+    """Offsets, centers and discs of the 4 x 4 array, and its focal law."""
+    offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
+    cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
+    centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
+    discs = [mesh.circle(ARRAY_RADIUS, ARRAY_PITCH, center=c) for c in centers]
+
+    def focal_law(point):
+        return np.exp(-1j * KF * np.linalg.norm(point - centers, axis=1))
+
+    return offsets, centers, discs, focal_law
+
+
+def array_focus_map():
+    """|p| of the law focused on the axis, on the xz plane of example 4.
+
+    Each piston solved on its own and the fields summed, without coupling,
+    unlike example 4, which couples the 16.
+    """
+    _, _, discs, focal_law = phased_array()
+    sources, strengths = placed(
+        discs, focal_law(ARRAY_FOCUS), ARRAY_RADIUS, ARRAY_PITCH
+    )
+    points, X, Z = xz_plane(60e-3, 75e-3, MAP_STEP, 42.5e-3)
+    p, _ = summed_fields(sources, strengths, points)
+    return X, Z, np.abs(p).reshape(X.shape)
+
+
 def phased_array_laws():
     """The array and its phases on top, |p| of each law below.
 
@@ -460,14 +488,7 @@ def phased_array_laws():
     map of each focal law, and a dashed line joins the center of the array to
     the shifted F.
     """
-    offsets = ARRAY_SPACING * (np.arange(ARRAY_SIDE) - (ARRAY_SIDE - 1) / 2)
-    cx, cy = np.meshgrid(offsets, offsets, indexing="ij")
-    centers = np.column_stack([cx.ravel(), cy.ravel(), np.zeros(cx.size)])
-    discs = [mesh.circle(ARRAY_RADIUS, ARRAY_PITCH, center=c) for c in centers]
-
-    def focal_law(point):
-        return np.exp(-1j * KF * np.linalg.norm(point - centers, axis=1))
-
+    offsets, centers, discs, focal_law = phased_array()
     on_axis = focal_law(ARRAY_FOCUS)
     laws = (
         ("Focus on the axis", on_axis, ARRAY_FOCUS),
@@ -652,12 +673,228 @@ def meshes_figure():
     save(fig, "meshes.png", dpi=250)
 
 
+# --------------------------------------------------------------------------
+# the overview figure of the README
+# --------------------------------------------------------------------------
+
+# A TinyLev-like single-axis levitator, on a geometry of this script's own:
+# the paper (Marzo et al., 2017) could not be read, so no number below is
+# taken from it. Two concentric spherical caps face each other, 36 discs on
+# each, in rings of 6, 12 and 18; ring radii make the arc between the centers
+# of neighboring discs LEV_SPACING. The emitters with x > 0, on both caps,
+# are driven in antiphase with the rest: a stationary twin trap.
+LEV_CURVATURE = 60e-3  # radius of the sphere the disc centers sit on
+LEV_DISC_RADIUS = 5e-3  # a 10 mm transducer
+LEV_RINGS = (6, 12, 18)
+LEV_SPACING = 11e-3
+LEV_PITCH = WAVELENGTH / 8
+
+
+def levitator_emitters():
+    """Centers and axes of the 72 discs; each axis points at the center."""
+    centers = []
+    for side in (1, -1):  # the cap below, facing +z, then the one above
+        for count in LEV_RINGS:
+            polar = np.arcsin(count * LEV_SPACING / (2 * np.pi * LEV_CURVATURE))
+            # No disc on the plane x = 0, so that the twin trap splits the
+            # emitters in two mirror halves: a ring whose count is a multiple
+            # of 4 would put one at 90 degrees, so it turns half a step.
+            turn = np.pi / count if count % 4 == 0 else 0.0
+            azimuth = 2 * np.pi * np.arange(count) / count + turn
+            centers.append(
+                LEV_CURVATURE
+                * np.column_stack(
+                    [
+                        np.sin(polar) * np.cos(azimuth),
+                        np.sin(polar) * np.sin(azimuth),
+                        -side * np.full(count, np.cos(polar)),
+                    ]
+                )
+            )
+    centers = np.concatenate(centers)
+    return centers, -centers / LEV_CURVATURE
+
+
+def placed(discs, weights, radius, pitch):
+    """Sources and strengths of equal discs, each solved on its own.
+
+    No coupling between surfaces. The discs are equal, so the strengths of
+    one disc solved alone serve them all: placing a disc moves its nodes
+    rigidly and keeps their order. Checked on the last disc, solved where it
+    stands.
+    """
+    alone = arf.Radiator(mesh.circle(radius, pitch), 1.0, KF, AIR)
+    positions, strengths = [], []
+    for disc, weight in zip(discs, weights, strict=True):
+        layer = arf.Source(disc.points, disc.normals, disc.tangents, disc.cell_areas)
+        positions.append(layer.positions)
+        strengths.append(weight * alone.strengths)
+    here = arf.Radiator(discs[-1], 1.0, KF, AIR).strengths
+    assert np.allclose(here, alone.strengths, rtol=1e-10, atol=0)
+    return np.concatenate(positions), np.concatenate(strengths)
+
+
+def levitator():
+    """The 72 discs, their phases, and the sources and strengths of all."""
+    centers, axes = levitator_emitters()
+    discs = [
+        mesh.circle(LEV_DISC_RADIUS, LEV_PITCH, center=center, axis=axis)
+        for center, axis in zip(centers, axes, strict=True)
+    ]
+    phases = np.where(centers[:, 0] > 0, -1.0, 1.0).astype(complex)  # twin trap
+    sources, strengths = placed(discs, phases, LEV_DISC_RADIUS, LEV_PITCH)
+    return discs, phases, sources, strengths
+
+
+def summed_fields(sources, strengths, points):
+    """p, v of every emitter at once, then U on the summed field."""
+    p = np.empty(len(points), dtype=complex)
+    U = np.empty(len(points))
+    for start in range(0, len(points), CHUNK // 2):
+        rows = slice(start, start + CHUNK // 2)
+        f = arf.Field(points[rows], sources, KF, AIR)
+        pc, vc = f.pressure(strengths), f.velocity(strengths)
+        p[rows] = pc
+        U[rows] = gorkov.potential(pc, vc, EPS, AIR)
+    return p, U
+
+
+def overview():
+    """Three panels: the levitator in 3D, |p | U on its xz plane, the array."""
+    from matplotlib.colors import Normalize
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    discs, phases, sources, strengths = levitator()
+    per_disc = len(discs[0])
+    print(f"levitator: {len(discs)} discs of N = {per_disc}, {len(sources)} sources")
+
+    # Gor'kov is not linear: the sum of 72 potentials is not U of the sum
+    probe = np.array([[2e-3, 0.0, 1e-3]])
+    f = arf.Field(probe, sources, KF, AIR)
+    U_sum = gorkov.potential(f.pressure(strengths), f.velocity(strengths), EPS, AIR)
+    U_each = sum(
+        gorkov.potential(
+            arf.Field(
+                probe, sources[k * per_disc : (k + 1) * per_disc], KF, AIR
+            ).pressure(strengths[k * per_disc : (k + 1) * per_disc]),
+            arf.Field(
+                probe, sources[k * per_disc : (k + 1) * per_disc], KF, AIR
+            ).velocity(strengths[k * per_disc : (k + 1) * per_disc]),
+            EPS,
+            AIR,
+        )
+        for k in range(len(discs))
+    )
+    print(
+        f"U at (2, 0, 1) mm: of the summed field {U_sum[0]:.3e} J, "
+        f"sum of the 72 potentials {U_each[0]:.3e} J"
+    )
+
+    half_width, half_height = 15e-3, 45e-3
+    width = 2 * round(half_width / MAP_STEP) * MAP_STEP
+    points, X, Z = xz_plane(width, 2 * half_height, MAP_STEP, 0.0)
+    p, U = summed_fields(sources, strengths, points)
+    pressure = np.abs(p).reshape(X.shape)
+    potential = U.reshape(X.shape)
+    left = X[:, 0] < 0
+
+    fig = plt.figure(figsize=(15, 6.2), layout="constrained", **BACKGROUND)
+    grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.25, 1, 1))
+
+    # 1. the geometry, each disc colored by the phase of its emitter
+    ax = fig.add_subplot(grid[:, 0], projection="3d")
+    norm = Normalize(-np.pi, np.pi)
+    cmap = plt.get_cmap("twilight")
+    rim = np.linspace(0, 2 * np.pi, 33)
+    for disc, phase in zip(discs, phases, strict=True):
+        center = disc.points.mean(axis=0)
+        normal = disc.normals[0]
+        u = np.cross(normal, [0.0, 1.0, 0.0] if abs(normal[1]) < 0.9 else [1, 0, 0])
+        u /= np.linalg.norm(u)
+        w = np.cross(normal, u)
+        ring = center + LEV_DISC_RADIUS * (
+            np.cos(rim)[:, None] * u + np.sin(rim)[:, None] * w
+        )
+        ax.add_collection3d(
+            Poly3DCollection(
+                [1e3 * ring],
+                facecolor=cmap(norm(np.angle(phase))),
+                edgecolor="0.2",
+                linewidths=0.3,
+            )
+        )
+    hw, hh = 1e3 * half_width, 1e3 * half_height
+    ax.add_collection3d(
+        Poly3DCollection(
+            [[(-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hh), (-hw, 0, hh)]],
+            facecolor=(0.3, 0.6, 0.4, 0.25),
+            edgecolor="0.3",
+        )
+    )
+    lim = 1e3 * LEV_CURVATURE
+    ax.set_xlim(-lim * 0.7, lim * 0.7)
+    ax.set_ylim(-lim * 0.7, lim * 0.7)
+    ax.set_zlim(-lim, lim)
+    ax.set_box_aspect((0.7, 0.7, 1))
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("y (mm)")
+    ax.set_zlabel("z (mm)")
+    ax.view_init(elev=18, azim=-60)
+    ax.set_title("72 emitters, colored by phase: a twin trap", fontsize=10)
+    bar = fig.colorbar(
+        plt.cm.ScalarMappable(norm=norm, cmap=cmap),
+        ax=ax,
+        shrink=0.5,
+        label="phase (rad)",
+        ticks=[-np.pi, 0, np.pi],
+    )
+    bar.ax.set_yticklabels(["-π", "0", "π"])
+
+    # 2. |p| on the left of the axis, U on the right
+    ax = fig.add_subplot(grid[0, 1])
+    mp = image(ax, X[left], Z[left], pressure[left], PRESSURE)
+    limit = np.abs(potential[~left]).max()
+    mu = image(
+        ax, X[~left], Z[~left], potential[~left], POTENTIAL, vmin=-limit, vmax=limit
+    )
+    # Two bars, close together under the map
+    bars = grid[1, 1].subgridspec(1, 5, width_ratios=(0.35, 1, 0.08, 1, 0.35))
+    for cax, drawn, label in (
+        (fig.add_subplot(bars[1]), mp, "|p| (Pa)"),
+        (fig.add_subplot(bars[3]), mu, "U (J)"),
+    ):
+        fig.colorbar(drawn, cax=cax, orientation="horizontal", label=label)
+        cax.xaxis.get_offset_text().set_fontsize(8)
+        cax.tick_params(labelsize=8)
+    ax.set_xlim(-hw, hw)
+    ax.set_ylim(-hh, hh)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    ax.set_title("xz plane: |p|  |  Gor'kov U, EPS bead", fontsize=10)
+
+    # 3. the phased array, focused on the axis
+    ax = fig.add_subplot(grid[0, 2])
+    Xa, Za, magnitude = array_focus_map()
+    m = image(ax, Xa, Za, magnitude, PRESSURE)
+    fig.colorbar(
+        m, cax=fig.add_subplot(grid[1, 2]), orientation="horizontal", label="|p| (Pa)"
+    )
+    mark_point(ax, ARRAY_FOCUS[0], ARRAY_FOCUS[2])
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel("z (mm)")
+    ax.set_aspect("equal")
+    ax.set_title("4 x 4 array, focus on the axis", fontsize=10)
+    save(fig, "overview.png", dpi=100)
+
+
 def main():
     piston_axis()
     piston_plane()
     reflection_maps()
     facing_caps_uncoupled()
     phased_array_laws()
+    overview()
     cap_pressure_figure(*cap_plane())
     meshes_figure()
 

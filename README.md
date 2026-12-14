@@ -19,10 +19,25 @@ the method fails.
 > **Status: alpha (0.x).** The API may still change. See
 > [Scope and limitations](#scope-and-limitations) before relying on a result.
 
+<p align="center">
+  <img src="docs/figures/overview.png" alt="A twin trap in a single-axis levitator of 72 emitters, and a focused phased array" width="860">
+</p>
+
+*Left: a TinyLev-like single-axis levitator (Marzo et al., 2017), on a geometry
+of the figure script's own: two caps of 36 emitters each, 10 mm discs in rings
+of 6, 12 and 18 on a sphere of 60 mm radius, at 40 kHz in air, colored by the
+phase of each emitter; the emitters with `x > 0` in antiphase with the rest
+make a stationary twin trap. Middle: on its xz plane, `|p|` and the Gor'kov
+potential of a 2 mm expanded polystyrene bead, taken on the summed field.
+Right: the 4 x 4 array of the user guide, focused on the axis. Each transducer
+solved on its own and the fields summed, without coupling between surfaces. An
+example, not a validated case: see [`validation/`](validation/README.md) for
+what is validated.*
+
 ## Contents
 
 - [Installation](#installation)
-- [A first example](#a-first-example)
+- [Validation and a first example](#validation-and-a-first-example)
 - [Documentation](#documentation)
 - [Scope and limitations](#scope-and-limitations)
 
@@ -49,7 +64,7 @@ Without conda, in any Python 3.12 or later environment:
 pip install -e . matplotlib
 ```
 
-## A first example
+## Validation and a first example
 
 A flat circular transducer of 5 mm² in water at 5 MHz, the case of Placko
 and Kundu, Fig. 1.35, with the 259 sources the book uses. Describe the
@@ -187,6 +202,9 @@ then, cite the repository URL and the commit you used.
 - A. Marzo, S. A. Seah, B. W. Drinkwater, D. R. Sahoo, B. Long and S.
   Subramanian, "Holographic acoustic elements for manipulation of levitated
   objects," *Nat. Commun.* 6, 8661 (2015), doi:10.1038/ncomms9661. <!-- codespell:ignore -->
+- A. Marzo, A. Barnes and B. W. Drinkwater, "TinyLev: A multi-emitter
+  single-axis acoustic levitator," *Rev. Sci. Instrum.* 88, 085105 (2017),
+  doi:10.1063/1.4989995.
 - H. Bruus, "Acoustofluidics 7: The acoustic radiation force on small
   particles," *Lab Chip* 12, 1014 (2012).
 - J. F. Pazos Ospina et al., "Particle-size effect in airborne standing-wave
