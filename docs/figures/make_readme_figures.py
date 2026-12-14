@@ -800,30 +800,28 @@ def overview():
     fig = plt.figure(figsize=(14, 6.4), layout="constrained", **BACKGROUND)
     grid = fig.add_gridspec(2, 3, height_ratios=(1, 0.04), width_ratios=(1.5, 1, 1))
 
-    # 1. the point sources: the emitters' by phase, the reflector's in gray
+    # 1. the point sources: the emitters' by phase, the reflector's in gray.
+    # Two phases only, so two colors from the ends of the map of F_z, far from
+    # the gray of the reflector, rather than a cyclic map.
     ax = fig.add_subplot(grid[:, 0], projection="3d")
-    cmap = plt.get_cmap("twilight")
     emitter = np.concatenate(
         [np.full(len(d), ph) for d, ph in zip(discs, phases, strict=True)]
     )
     at = 1e3 * sources
-    for value, label in ((1.0, "phase 0"), (-1.0, "phase π")):
+    for value, label, color in (
+        (1.0, "phase 0", FORCE(0.08)),
+        (-1.0, "phase π", FORCE(0.92)),
+    ):
         rows = np.flatnonzero(np.isclose(emitter, value))
-        color = cmap((np.angle(value) + np.pi) / (2 * np.pi))
         ax.scatter(
-            *at[rows].T,
-            s=2,
-            color=color,
-            edgecolors="0.2",
-            linewidths=0.1,
-            label=label,
-            depthshade=False,
+            *at[rows].T, s=5, color=color, linewidths=0, label=label, depthshade=False
         )
     ax.scatter(
         *at[parts[-1]].T,
-        s=0.5,
-        color="0.5",
-        alpha=0.3,
+        s=1,
+        color="0.55",
+        alpha=0.25,
+        linewidths=0,
         label="reflector",
         depthshade=False,
     )
